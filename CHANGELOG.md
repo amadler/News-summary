@@ -9,6 +9,11 @@
 - BACKLOG.md — tracking zadań
 - CHANGELOG.md — ten plik
 - plany/mvp-implementation-plan.md — pełny plan implementacji po grill sessji
+- **src/llm/types.ts** — interfejs LLMClassifier, typy LLMProvider, LLMConfig
+- **src/llm/schemas.ts** — prompt klasyfikacyjny, buildClassificationPrompt, parseClassificationResponse z walidacją zod
+- **src/llm/gemini.classifier.ts** — klasa GeminiClassifier (SDK @google/generative-ai, structured outputs JSON, retry z backoffem)
+- **src/llm/deepseek.classifier.ts** — klasa DeepSeekClassifier (native fetch, JSON mode, retry z backoffem)
+- **src/mapping/map-event-to-assets.ts** — silnik reguł 3-poziomowy: exact match → actor+theme → unmapped, mergeImpacts, sortowanie po confidence
 - **src/fetchers/types.ts** — interfejs Fetcher, typ FetcherSource, mapa priorytetów źródeł
 - **src/fetchers/gdelt.fetcher.ts** — fetcher GDELT API (native fetch, timeout, mapowanie na RawNewsItem)
 - **src/fetchers/google-news-rss.fetcher.ts** — fetcher Google News RSS (rss-parser, wiele zapytań)
