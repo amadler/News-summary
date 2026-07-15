@@ -26,6 +26,15 @@
 - **src/sheets/append-asset-map.ts** — appendAssetMap: zapis AssetImpact[] do zakładki AssetMap (13 kolumn, jeden wiersz na impact)
 - **src/sheets/append-morning-brief.ts** — appendMorningBrief: ranking isMarketRelevant → eventStrength → novelty, maxRows, uzupełnienie nonRelevant, adnotacja błędu
 - **src/sheets/index.ts** — barrel export wszystkich funkcji i typów
+- **src/storage/processed-news.repository.ts** — repozytorium dla raw_news i radar_signals (saveRawNews, updateRawNewsStatus, saveRadarSignal, isUrlProcessed, getProcessedUrls, getRecentSignals)
+- **src/jobs/morning-radar.job.ts** — pipeline 8 kroków: fetch → SQLite → keyword filter → scoring → LLM classification → mapping → SQLite signals → Google Sheets (każdy krok z obsługą błędów)
+- **src/index.ts** — entry point z node-cron schedule, graceful shutdown SIGINT/SIGTERM
+- **README.md** — pełna dokumentacja: architektura, instalacja, zmienne środowiskowe, uruchomienie, struktura projektu, jak dodać źródło/regułę, Sheets/LLM konfiguracja, DoD checklist
+- **tests/filters/keyword-filter.test.ts** — testy filterByKeywords (aktor w title, snippet, case-insensitive, brak słów)
+- **tests/filters/scoring.test.ts** — testy scoreNewsItem (aktor, theme, clickbait, opinion, recency) + rankAndCap
+- **tests/filters/dedupe.test.ts** — testy deduplicate (URL exact match, podobny headline, priorytet źródła)
+- **tests/data/impact-rules.test.ts** — testy spójności reguł (unikalne ID, walidacja pól, zakresy wartości)
+- **tests/data/models.test.ts** — testy walidacji zod (poprawne/niepoprawne dane dla wszystkich schematów)
 
 ### Changed
 *(brak)*
