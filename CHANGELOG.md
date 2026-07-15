@@ -9,6 +9,12 @@
 - BACKLOG.md — tracking zadań
 - CHANGELOG.md — ten plik
 - plany/mvp-implementation-plan.md — pełny plan implementacji po grill sessji
+- **src/fetchers/types.ts** — interfejs Fetcher, typ FetcherSource, mapa priorytetów źródeł
+- **src/fetchers/gdelt.fetcher.ts** — fetcher GDELT API (native fetch, timeout, mapowanie na RawNewsItem)
+- **src/fetchers/google-news-rss.fetcher.ts** — fetcher Google News RSS (rss-parser, wiele zapytań)
+- **src/filters/keyword-filter.ts** — filtr słów kluczowych (aktorzy MVP: Trump, Musk; tematy MVP: tariffs, China, Fed, itd.)
+- **src/filters/scoring.ts** — scoring newsów (+3 actor headline, +2 theme headline, +2 source whitelist, +1 recency, -2 opinion, -3 clickbait) + rankAndCap
+- **src/filters/dedupe.ts** — deduplikacja po URL, znormalizowanym headline (stopwords, similarity), cross-source z priorytetem źródła
 
 ### Changed
 *(brak)*
