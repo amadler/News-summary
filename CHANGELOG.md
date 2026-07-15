@@ -20,6 +20,12 @@
 - **src/filters/keyword-filter.ts** — filtr słów kluczowych (aktorzy MVP: Trump, Musk; tematy MVP: tariffs, China, Fed, itd.)
 - **src/filters/scoring.ts** — scoring newsów (+3 actor headline, +2 theme headline, +2 source whitelist, +1 recency, -2 opinion, -3 clickbait) + rankAndCap
 - **src/filters/dedupe.ts** — deduplikacja po URL, znormalizowanym headline (stopwords, similarity), cross-source z priorytetem źródła
+- **googleapis** — dependency dla Google Sheets API (sheets_v4)
+- **src/sheets/google-sheets.client.ts** — initSheetsClient (JWT auth), ensureSpreadsheet, ensureSheetTab, getOrCreateSpreadsheet, isSheetTabEmpty
+- **src/sheets/append-events.ts** — appendEvents: zapis RadarSignal[] do zakładki Events (16 kolumn, nagłówek jeśli pusta)
+- **src/sheets/append-asset-map.ts** — appendAssetMap: zapis AssetImpact[] do zakładki AssetMap (13 kolumn, jeden wiersz na impact)
+- **src/sheets/append-morning-brief.ts** — appendMorningBrief: ranking isMarketRelevant → eventStrength → novelty, maxRows, uzupełnienie nonRelevant, adnotacja błędu
+- **src/sheets/index.ts** — barrel export wszystkich funkcji i typów
 
 ### Changed
 *(brak)*
