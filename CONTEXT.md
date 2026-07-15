@@ -1,0 +1,78 @@
+# Morning Radar — Język Domeny (Ubiquitous Language)
+
+## RadarSignal
+Główna encja domeny. RadarSignal to wynik pełnego pipeline'u:
+raw news → klasyfikacja → mapowanie na aktywa → sprawdzenie reakcji.
+Reprezentuje obserwację wartą uwagi w porannym raporcie.
+To nie jest predykcja — to sygnał.
+
+## RawNewsItem
+Surowa, nieprzetworzona wiadomość pobrana ze źródła. Przed klasyfikacją,
+przed deduplikacją, przed scoringiem. Wejście pipeline'u.
+Przechowywana w SQLite dla audytu (co system pobrał, co odrzucił).
+
+## EventClassification
+Strukturalny output LLM dla pojedynczej wiadomości: kto (aktor), co
+(temat, akcja), jak silne (eventStrength), jak nowe (novelty), jak konkretne
+(concreteness) i czy ma znaczenie rynkowe.
+
+## AssetImpact
+Pojedynczy instrument finansowy, na który RadarSignal może wpłynąć —
+z oczekiwanym kierunkiem, pewnością i horyzontem czasowym.
+To nie jest sygnał transakcyjny — to obserwacja potencjalnej reakcji.
+
+## ImpactRule
+Statyczna, lokalna reguła mapująca (aktor + temat + akcja) na zestaw
+AssetImpact. Silnik reguł, a nie LLM, wybiera aktywa.
+
+## ReactionCheck
+Opcjonalny krok weryfikacji, czy rynek już wycenił zdarzenie.
+W MVP zawsze `not_checked`.
+
+## UnmappedSignal
+RadarSignal, dla którego kombinacja (aktor + temat + akcja) nie pasowała
+do żadnej ImpactRule. Sygnał nadal trafia do arkusza, ale z pustą listą
+aktywów i flagą `unmapped`, aby operator mógł zdecydować o dodaniu reguły.
+Nigdy nie jest cicho pomijany.
+
+## Mapowanie trójpoziomowe
+Strategia dopasowania reguł:
+1. Próba dokładna: actor + theme + action
+2. Fallback szerszy: actor + theme (bez akcji)
+3. Ostateczność: oznacz jako UnmappedSignal
+Żaden news nie przepada — system jasno informuje o poziomie pewności.
+
+## Deduplikacja
+Deduplikacja między źródłami jest obowiązkowa. Ta sama historia w GDELT
+i Google News RSS to jeden story. Deduplikacja przez znormalizowany headline
+(usunięcie stopwords, lowercase, porównanie podobieństwa).
+Zatrzymywany jest wyższej jakości source (whitelist priority).
+
+## Scoring fixed N with floor
+Przed LLM newsy dostają score punktowy. Do LLM trafia max 30 newsów
+ze score >= 3. W cichy dzień może być 0 — radar może milczeć.
+W ruchliwy dzień koszt LLM jest kontrolowany (max 30).
+
+## LLMClassifier (adapter)
+Interfejs abstrakcyjny dla providera LLM. Strategia adaptera:
+- Start: Gemini (natywne structured outputs, JSON schema)
+- Fallback: DeepSeek (jeśli Gemini nie odpowiada)
+- Przyszłość: OpenAI
+
+## SQLite (audit trail)
+SQLite przechowuje:
+- **raw_news** — wszystkie pobrane newsy z statusem przetwarzania
+- **radar_signals** — pełny output pipeline'u (klasyfikacja, mapowanie, wynik)
+Google Sheets jest raportem. SQLite jest źródłem historii i audytu.
+
+## Error handling
+Pipeline kontynuuje działanie mimo błędów poszczególnych kroków.
+Każdy błąd jest logowany. Jeśli błąd jest krytyczny dla raportu,
+adnotacja o błędzie ląduje w MorningBrief.
+
+## MorningBrief ranking
+Ranking sygnałów do porannego briefu (max 10):
+1. Filtruj: isMarketRelevant = true
+2. Sortuj: eventStrength malejąco
+3. Tie-break: novelty wyższe = wyżej
+4. Jeśli < 10: uzupełnij isMarketRelevant = false z najwyższym strength
