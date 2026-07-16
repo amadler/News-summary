@@ -30,11 +30,25 @@ const envSchema = z.object({
   MAX_BRIEF_ROWS: z.coerce.number().int().positive().default(10),
   SQLITE_PATH: z.string().default("./data/radar.sqlite"),
 
-  // Źródła
+  // Źródła — zapytania
   GDELT_MAX_RESULTS: z.coerce.number().int().positive().default(250),
-  GOOGLE_NEWS_QUERIES: z.string().default(
-    "Trump tariff,Trump China,Musk Tesla"
+  GDELT_QUERY: z.string().default(
+    "Trump tariff China OR Trump Fed rate OR Elon Musk Tesla OR oil Middle East OR Trump China trade",
   ),
+  GDELT_TIMESPAN: z.string().default("24h"),
+  GOOGLE_NEWS_QUERIES: z.string().default(
+    "Trump tariff China,Trump Federal Reserve,Elon Musk Tesla,Middle East oil,China trade war",
+  ),
+
+  // Domain — aktorzy i tematy do filtrowania (🔵 research topic)
+  KEYWORD_ACTORS: z.string().default("Trump,Musk"),
+  KEYWORD_THEMES: z.string().default(
+    "tariffs,China,Fed,dollar,oil,Iran,crypto,Tesla,Dogecoin,OpenAI,xAI,AI",
+  ),
+
+  // Algorithmic tuning (🟡)
+  GEMINI_MODEL: z.string().default("gemini-2.0-flash"),
+  SOURCE_PRIORITY: z.string().default("gdelt=10,google_news_rss=5"),
 });
 
 export type Env = z.infer<typeof envSchema>;

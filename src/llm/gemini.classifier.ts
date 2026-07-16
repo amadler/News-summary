@@ -2,10 +2,12 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { EventClassification, RawNewsItem } from "../data/models.js";
 import type { LLMClassifier, LLMConfig } from "./types.js";
 import { buildClassificationPrompt, parseClassificationResponse } from "./schemas.js";
+import { env } from "../config/env.js";
 
 /**
  * Gemini classifier implementing LLMClassifier.
  * Uses @google/generative-ai SDK with structured output (response_mime_type="application/json").
+ * Model name is configurable via env.GEMINI_MODEL.
  */
 export class GeminiClassifier implements LLMClassifier {
   private readonly model;
@@ -15,7 +17,7 @@ export class GeminiClassifier implements LLMClassifier {
     this.config = config;
     const genAI = new GoogleGenerativeAI(config.apiKey);
     this.model = genAI.getGenerativeModel({
-      model: "gemini-2.0-flash",
+      model: env.GEMINI_MODEL,
       generationConfig: {
         responseMimeType: "application/json",
       },

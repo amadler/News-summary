@@ -1,4 +1,6 @@
 import type { RawNewsItem } from "../data/models.js";
+import { env } from "../config/env.js";
+import { parseSourcePriority } from "../config/parsers.js";
 
 /**
  * Interfejs Fetcher — każdy adapter źródła implementuje tę metodę.
@@ -17,13 +19,11 @@ export interface FetcherSource {
 }
 
 /**
- * Mapa priorytetów źródeł — używana przy deduplikacji cross-source.
+ * Mapa priorytetów źródeł — parsowana z env.SOURCE_PRIORITY.
+ * Format: "gdelt=10,google_news_rss=5"
  * Wyższy priorytet = źródło zostaje zachowane przy konflikcie.
  */
-export const SOURCE_PRIORITY: Record<string, number> = {
-  gdelt: 10,
-  google_news_rss: 5,
-};
+const SOURCE_PRIORITY: Record<string, number> = parseSourcePriority(env.SOURCE_PRIORITY);
 
 /**
  * Zwraca priorytet źródła (domyślnie 0 jeśli nieznane).

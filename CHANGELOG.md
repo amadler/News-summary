@@ -1,14 +1,37 @@
 # Changelog
 
 ## [Unreleased]
+
 ### Added
-- Inicjalizacja projektu Morning Radar MVP
-- AGENT.md — reguły pracy agenta (osobny kontekst, gałęzie, backlog/changelog)
-- CONTEXT.md — język domeny (ubiquitous language)
-- docs/adr/ — architektura decyzje (puste, gotowe na pierwszy ADR)
-- BACKLOG.md — tracking zadań
-- CHANGELOG.md — ten plik
-- plany/mvp-implementation-plan.md — pełny plan implementacji po grill sessji
+- **src/config/parsers.ts** — helper functions: `parseCommaList()`, `parseSourcePriority()` for parsing env values
+- **env vars**: `KEYWORD_ACTORS`, `KEYWORD_THEMES`, `GDELT_QUERY`, `GDELT_TIMESPAN`, `GEMINI_MODEL`, `SOURCE_PRIORITY` — domain-specific config moved from hardcoded code to env
+
+### Changed
+- **src/config/env.ts** — extended schema with 6 new env vars for research topic configuration
+- **src/filters/keyword-filter.ts** — now reads actors/themes from `env.KEYWORD_ACTORS` and `env.KEYWORD_THEMES` instead of hardcoded arrays
+- **src/config/queries.ts** — simplified: removed hardcoded `gdeltQuery` object and `googleNewsQueries` array; reads GDELT query from `env.GDELT_QUERY` and Google News queries from `env.GOOGLE_NEWS_QUERIES`
+- **src/llm/gemini.classifier.ts** — model name now configurable via `env.GEMINI_MODEL` instead of hardcoded `"gemini-2.0-flash"`
+- **src/fetchers/types.ts** — `SOURCE_PRIORITY` map now parsed from `env.SOURCE_PRIORITY` instead of hardcoded record
+- **src/jobs/morning-radar.job.ts** — pipeline expanded from 8 to 9 steps: added Step 2 (deduplicate) before save; fixed `return` bug in Step 8 (now uses `sheetsEnabled` flag instead of early exit); renamed steps 2-8 → 3-9
+- **.env.example** — updated with new env vars, aligned `GOOGLE_NEWS_QUERIES` default with queries.ts
+
+### Fixed
+- **Step 8 early exit bug** — `return;` in sheets tab check exited the entire pipeline instead of just skipping sheets; now uses `sheetsEnabled = false; break;` to continue pipeline execution
+- **Dead code** — `deduplicate()` from `src/filters/dedupe.ts` was never called; now integrated as Step 2 in the pipeline
+
+---
+
+## [0.1.0] — 2026-07-15
+### Added
+- **package.json** — zależności: TypeScript, tsx, dotenv, zod, better-sqlite3, node-cron, uuid
+- **tsconfig.json** — target ES2022, module NodeNext, strict mode
+- **.env.example** — wszystkie zmienne środowiskowe (LLM, Google Sheets, konfiguracja, źródła)
+- **.gitignore** — node_modules, dist, data, .env
+- **src/data/models.ts** — wszystkie typy i zod schemas: Actor, Theme, EventAction, RawNewsItem, EventClassification, AssetImpact, AssetClass, ImpactRule, RuleMatchType, RadarSignal, ReactionCheck
+- **src/data/impact-rules.ts** — 6 reguł mapowania: trump_tariffs_china_escalation, trump_tariffs_china_deescalation, trump_fed_usd_threat, trump_oil_middle_east_escalation, musk_dogecoin_positive, musk_tesla_ai_positive
+- **src/config/env.ts** — walidacja zmiennych środowiskowych przez zod
+- **src/config/queries.ts** — zapytania GDELT (OR) i Google News RSS (5 fraz)
+- **src/storage/sqlite.ts** — inicjalizacja bazy, tabele raw_news i radar_signals, indeksy
 - **src/llm/types.ts** — interfejs LLMClassifier, typy LLMProvider, LLMConfig
 - **src/llm/schemas.ts** — prompt klasyfikacyjny, buildClassificationPrompt, parseClassificationResponse z walidacją zod
 - **src/llm/gemini.classifier.ts** — klasa GeminiClassifier (SDK @google/generative-ai, structured outputs JSON, retry z backoffem)
@@ -44,17 +67,3 @@
 ### Fixed
 - **DeepSeek 401 authentication error** — fallback classifier in `morning-radar.job.ts` was passing `llmConfig.apiKey` (Gemini key) to `DeepSeekClassifier` instead of the fallback API key. Fixed by spreading `{ ...llmConfig, apiKey: fallbackApiKey }` when constructing the fallback classifier.
 - **Empty `DEEPSEEK_API_KEY` in `.env`** — key was blank, causing fallback to send an empty (or wrong) API key. Replaced with OpenRouter key and switched base URL to OpenRouter.
-
----
-
-## [0.1.0] — 2026-07-15
-### Added
-- **package.json** — zależności: TypeScript, tsx, dotenv, zod, better-sqlite3, node-cron, uuid
-- **tsconfig.json** — target ES2022, module NodeNext, strict mode
-- **.env.example** — wszystkie zmienne środowiskowe (LLM, Google Sheets, konfiguracja, źródła)
-- **.gitignore** — node_modules, dist, data, .env
-- **src/data/models.ts** — wszystkie typy i zod schemas: Actor, Theme, EventAction, RawNewsItem, EventClassification, AssetImpact, AssetClass, ImpactRule, RuleMatchType, RadarSignal, ReactionCheck
-- **src/data/impact-rules.ts** — 6 reguł mapowania: trump_tariffs_china_escalation, trump_tariffs_china_deescalation, trump_fed_usd_threat, trump_oil_middle_east_escalation, musk_dogecoin_positive, musk_tesla_ai_positive
-- **src/config/env.ts** — walidacja zmiennych środowiskowych przez zod
-- **src/config/queries.ts** — zapytania GDELT (OR) i Google News RSS (5 fraz)
-- **src/storage/sqlite.ts** — inicjalizacja bazy, tabele raw_news i radar_signals, indeksy

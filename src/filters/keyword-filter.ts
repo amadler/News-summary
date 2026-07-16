@@ -1,39 +1,19 @@
 import type { RawNewsItem } from "../data/models.js";
+import { env } from "../config/env.js";
+import { parseCommaList } from "../config/parsers.js";
 
 /**
- * Lista aktorów MVP — nazwy własne, które identyfikują osobę.
+ * Prekompilowana lista słów kluczowych (lowercase) z env.
  */
-const ACTORS: string[] = ["Trump", "Musk"];
-
-/**
- * Lista tematów MVP — słowa kluczowe identyfikujące temat.
- */
-const THEMES: string[] = [
-  "tariffs",
-  "China",
-  "Fed",
-  "dollar",
-  "oil",
-  "Iran",
-  "crypto",
-  "Tesla",
-  "Dogecoin",
-  "OpenAI",
-  "xAI",
-  "AI",
-];
-
-/**
- * Wszystkie słowa kluczowe (aktory + tematy) — prekompilowane do lowercase.
- */
-const KEYWORDS_LOWER: string[] = [
-  ...ACTORS.map((a) => a.toLowerCase()),
-  ...THEMES.map((t) => t.toLowerCase()),
-];
+const KEYWORDS_LOWER: string[] = (() => {
+  const actors = parseCommaList(env.KEYWORD_ACTORS);
+  const themes = parseCommaList(env.KEYWORD_THEMES);
+  return [...actors, ...themes].map((k) => k.toLowerCase());
+})();
 
 /**
  * Filtruje newsy, pozostawiając tylko te, które zawierają w tytule lub
- * snippetcie co najmniej jednego aktora lub temat z listy MVP.
+ * snippetcie co najmniej jednego aktora lub temat z konfiguracji.
  *
  * @param items - lista surowych newsów
  * @returns przefiltrowana lista (tylko pasujące)

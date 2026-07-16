@@ -7,6 +7,7 @@ import type { Fetcher } from "../fetchers/types.js";
 import type { LLMClassifier } from "../llm/types.js";
 import { filterByKeywords } from "../filters/keyword-filter.js";
 import { rankAndCap } from "../filters/scoring.js";
+import { deduplicate } from "../filters/dedupe.js";
 import { mapEventToAssets } from "../mapping/map-event-to-assets.js";
 import {
   appendEvents,
@@ -30,7 +31,7 @@ import {
 } from "../sheets/index.js";
 
 /**
- * Run the full Morning Radar pipeline (8 steps).
+ * Run the full Morning Radar pipeline (9 steps).
  *
  * Each step is wrapped in try/catch so that a failure in one step
  * does not block subsequent steps. Errors are collected and reported
@@ -59,7 +60,7 @@ export async function runMorningRadar(
   // ============================================================
   // Step 1: Fetch news from all sources
   // ============================================================
-  console.log("📡 Step 1/8: Fetching news from sources...");
+  console.log("📡 Step 1/9: Fetching news from sources...");
   try {
     const results = await Promise.allSettled(
       fetchers.map((f) => f.fetch("")),
@@ -85,36 +86,50 @@ export async function runMorningRadar(
   }
 
   // ============================================================
-  // Step 2: Save raw news to SQLite
+  // Step 2: Deduplicate cross-source (by URL + headline similarity)
   // ============================================================
-  console.log("💾 Step 2/8: Saving raw news to SQLite...");
+  console.log("🔁 Step 2/9: Deduplicating news across sources...");
+  try {
+    const before = allNews.length;
+    allNews = deduplicate(allNews);
+    console.log(`  ✅ ${allNews.length}/${before} after deduplication`);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    errors.push(`Step 2 (deduplicate) failed: ${msg}`);
+    console.error(`  ❌ Step 2 failed:`, err);
+  }
+
+  // ============================================================
+  // Step 3: Save raw news to SQLite
+  // ============================================================
+  console.log("💾 Step 3/9: Saving raw news to SQLite...");
   try {
     const savedCount = saveRawNews(db, allNews);
     console.log(`  ✅ Saved ${savedCount} new items to SQLite (${allNews.length - savedCount} duplicates skipped)`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errors.push(`Step 2 (save to SQLite) failed: ${msg}`);
-    console.error(`  ❌ Step 2 failed:`, err);
+    errors.push(`Step 3 (save to SQLite) failed: ${msg}`);
+    console.error(`  ❌ Step 3 failed:`, err);
   }
 
   // ============================================================
-  // Step 3: Keyword filter
+  // Step 4: Keyword filter
   // ============================================================
-  console.log("🔍 Step 3/8: Applying keyword filter...");
+  console.log("🔍 Step 4/9: Applying keyword filter...");
   try {
     const before = allNews.length;
     scoredNews = filterByKeywords(allNews);
     console.log(`  ✅ ${scoredNews.length}/${before} passed keyword filter`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errors.push(`Step 3 (keyword filter) failed: ${msg}`);
-    console.error(`  ❌ Step 3 failed:`, err);
+    errors.push(`Step 4 (keyword filter) failed: ${msg}`);
+    console.error(`  ❌ Step 4 failed:`, err);
   }
 
   // ============================================================
-  // Step 4: Scoring — rankAndCap (score >= 3, max MAX_LLM_NEWS)
+  // Step 5: Scoring — rankAndCap (score >= 3, max MAX_LLM_NEWS)
   // ============================================================
-  console.log("📊 Step 4/8: Scoring and ranking...");
+  console.log("📊 Step 5/9: Scoring and ranking...");
   try {
     const before = scoredNews.length;
     scoredNews = rankAndCap(scoredNews, env.MAX_LLM_NEWS, 3);
@@ -123,14 +138,14 @@ export async function runMorningRadar(
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errors.push(`Step 4 (scoring) failed: ${msg}`);
-    console.error(`  ❌ Step 4 failed:`, err);
+    errors.push(`Step 5 (scoring) failed: ${msg}`);
+    console.error(`  ❌ Step 5 failed:`, err);
   }
 
   // ============================================================
-  // Step 5: LLM classification with fallback
+  // Step 6: LLM classification with fallback
   // ============================================================
-  console.log("🤖 Step 5/8: LLM classification...");
+  console.log("🤖 Step 6/9: LLM classification...");
   const classifications: EventClassification[] = [];
   try {
     for (const news of scoredNews) {
@@ -163,14 +178,14 @@ export async function runMorningRadar(
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errors.push(`Step 5 (LLM classification) failed: ${msg}`);
-    console.error(`  ❌ Step 5 failed:`, err);
+    errors.push(`Step 6 (LLM classification) failed: ${msg}`);
+    console.error(`  ❌ Step 6 failed:`, err);
   }
 
   // ============================================================
-  // Step 6: Map events to assets using rule engine
+  // Step 7: Map events to assets using rule engine
   // ============================================================
-  console.log("🗺️ Step 6/8: Mapping events to assets...");
+  console.log("🗺️ Step 7/9: Mapping events to assets...");
   try {
     signals = classifications.map((classification, index) => {
       const mapping = mapEventToAssets(classification, impactRules);
@@ -192,14 +207,14 @@ export async function runMorningRadar(
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errors.push(`Step 6 (mapping) failed: ${msg}`);
-    console.error(`  ❌ Step 6 failed:`, err);
+    errors.push(`Step 7 (mapping) failed: ${msg}`);
+    console.error(`  ❌ Step 7 failed:`, err);
   }
 
   // ============================================================
-  // Step 7: Save radar signals to SQLite
+  // Step 8: Save radar signals to SQLite
   // ============================================================
-  console.log("💾 Step 7/8: Saving radar signals to SQLite...");
+  console.log("💾 Step 8/9: Saving radar signals to SQLite...");
   try {
     for (const signal of signals) {
       saveRadarSignal(db, signal);
@@ -207,15 +222,16 @@ export async function runMorningRadar(
     console.log(`  ✅ Saved ${signals.length} radar signals to SQLite`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    errors.push(`Step 7 (save signals) failed: ${msg}`);
-    console.error(`  ❌ Step 7 failed:`, err);
+    errors.push(`Step 8 (save signals) failed: ${msg}`);
+    console.error(`  ❌ Step 8 failed:`, err);
   }
 
   // ============================================================
-  // Step 8: Write to Google Sheets
+  // Step 9: Write to Google Sheets
   // ============================================================
-  console.log("📊 Step 8/8: Writing to Google Sheets...");
-  if (sheets && spreadsheetId) {
+  console.log("📊 Step 9/9: Writing to Google Sheets...");
+  let sheetsEnabled = sheets !== null && spreadsheetId !== null;
+  if (sheetsEnabled) {
     try {
       // Ensure all required sheet tabs exist before writing
       const tabs = [
@@ -224,50 +240,53 @@ export async function runMorningRadar(
         { name: SHEET_TAB_MORNING_BRIEF, label: "MorningBrief" },
       ];
       for (const tab of tabs) {
-        const ok = await ensureSheetTab(sheets, spreadsheetId, tab.name);
+        const ok = await ensureSheetTab(sheets!, spreadsheetId!, tab.name);
         if (!ok) {
           errors.push(`Cannot ensure sheet tab "${tab.label}"`);
-          console.error(`  ❌ Cannot ensure sheet tab "${tab.label}" — skipping step 8`);
-          return;
+          console.error(`  ❌ Cannot ensure sheet tab "${tab.label}" — disabling sheets`);
+          sheetsEnabled = false;
+          break;
         }
       }
 
-      const eventsResult = await appendEvents(sheets, spreadsheetId, signals);
-      if (!eventsResult.success) {
-        errors.push(`appendEvents: ${eventsResult.error ?? "unknown error"}`);
-      }
+      if (sheetsEnabled) {
+        const eventsResult = await appendEvents(sheets!, spreadsheetId!, signals);
+        if (!eventsResult.success) {
+          errors.push(`appendEvents: ${eventsResult.error ?? "unknown error"}`);
+        }
 
-      const assetMapResult = await appendAssetMap(
-        sheets,
-        spreadsheetId,
-        signals,
-      );
-      if (!assetMapResult.success) {
-        errors.push(
-          `appendAssetMap: ${assetMapResult.error ?? "unknown error"}`,
+        const assetMapResult = await appendAssetMap(
+          sheets!,
+          spreadsheetId!,
+          signals,
         );
-      }
+        if (!assetMapResult.success) {
+          errors.push(
+            `appendAssetMap: ${assetMapResult.error ?? "unknown error"}`,
+          );
+        }
 
-      const briefResult = await appendMorningBrief(
-        sheets,
-        spreadsheetId,
-        signals,
-        env.MAX_BRIEF_ROWS,
-      );
-      if (!briefResult.success) {
-        errors.push(
-          `appendMorningBrief: ${briefResult.error ?? "unknown error"}`,
+        const briefResult = await appendMorningBrief(
+          sheets!,
+          spreadsheetId!,
+          signals,
+          env.MAX_BRIEF_ROWS,
         );
-      }
+        if (!briefResult.success) {
+          errors.push(
+            `appendMorningBrief: ${briefResult.error ?? "unknown error"}`,
+          );
+        }
 
-      console.log(`  ✅ Google Sheets updated successfully`);
+        console.log(`  ✅ Google Sheets updated successfully`);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      errors.push(`Step 8 (Google Sheets) failed: ${msg}`);
-      console.error(`  ❌ Step 8 failed:`, err);
+      errors.push(`Step 9 (Google Sheets) failed: ${msg}`);
+      console.error(`  ❌ Step 9 failed:`, err);
     }
   } else {
-    console.log(`  ⚠️ Google Sheets not configured — skipping step 8`);
+    console.log(`  ⚠️ Google Sheets not configured — skipping step 9`);
   }
 
   // ============================================================
