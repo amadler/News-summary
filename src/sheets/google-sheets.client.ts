@@ -184,3 +184,134 @@ export async function isSheetTabEmpty(
     return true;
   }
 }
+
+/**
+ * Opcje formatowania zakładki.
+ */
+export interface FormatOptions {
+  /** Liczba kolumn do auto-resize (np. 16 dla Events) */
+  columnCount: number;
+  /** 0-based indeksy kolumn, które mają zawijać tekst (summary, reason, itp.) */
+  wrapColumns?: number[];
+}
+
+/**
+ * Formatuje zakładkę arkusza:
+ * - zamraża pierwszy wiersz (nagłówek)
+ * - auto-resize wszystkich kolumn
+ * - pogrubia nagłówek z ciemnym tłem
+ * - włącza zawijanie tekstu w długich kolumnach
+ * - dodaje naprzemienne kolory wierszy
+ *
+ * Wywoływane po zapisaniu danych, żeby auto-resize miał treść do wymierzenia.
+ */
+export async function formatSheetTab(
+  sheets: sheets_v4.Sheets,
+  spreadsheetId: string,
+  tabName: string,
+  options: FormatOptions,
+): Promise<boolean> {
+  try {
+    // 1. Pobierz metadata arkusza, żeby znaleźć sheetId
+    const spreadsheet = await sheets.spreadsheets.get({
+      spreadsheetId,
+      ranges: [],
+      includeGridData: false,
+    });
+
+    const sheet = spreadsheet.data.sheets?.find(
+      (s) => s.properties?.title === tabName,
+    );
+    if (!sheet?.properties?.sheetId) {
+      console.warn(`  ⚠️ Sheet "${tabName}" not found for formatting`);
+      return false;
+    }
+
+    const sheetId = sheet.properties.sheetId;
+    const { columnCount, wrapColumns } = options;
+
+    const requests: sheets_v4.Schema$Request[] = [
+      // ── Zamroź pierwszy wiersz ──
+      {
+        updateSheetProperties: {
+          properties: {
+            sheetId,
+            gridProperties: { frozenRowCount: 1 },
+          },
+          fields: "gridProperties.frozenRowCount",
+        },
+      },
+      // ── Auto-resize kolumn ──
+      {
+        autoResizeDimensions: {
+          dimensions: {
+            sheetId,
+            dimension: "COLUMNS",
+            startIndex: 0,
+            endIndex: columnCount,
+          },
+        },
+      },
+      // ── Nagłówek: bold + ciemne tło ──
+      {
+        repeatCell: {
+          range: { sheetId, startRowIndex: 0, endRowIndex: 1 },
+          cell: {
+            userEnteredFormat: {
+              textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } },
+              backgroundColor: { red: 0.2, green: 0.2, blue: 0.3 },
+            },
+          },
+          fields: "userEnteredFormat(textFormat.bold,textFormat.foregroundColor,backgroundColor)",
+        },
+      },
+      // ── Naprzemienne kolory wierszy (od wiersza 2) ──
+      {
+        addConditionalFormatRule: {
+          rule: {
+            ranges: [{ sheetId, startRowIndex: 1 }],
+            booleanRule: {
+              condition: {
+                type: "CUSTOM_FORMULA",
+                values: [{ userEnteredValue: "=MOD(ROW(),2)=0" }],
+              },
+              format: {
+                backgroundColor: { red: 0.95, green: 0.95, blue: 0.98 },
+              },
+            },
+          },
+        },
+      },
+    ];
+
+    // ── Zawijanie tekstu w wybranych kolumnach ──
+    if (wrapColumns && wrapColumns.length > 0) {
+      for (const colIndex of wrapColumns) {
+        requests.push({
+          repeatCell: {
+            range: {
+              sheetId,
+              startColumnIndex: colIndex,
+              endColumnIndex: colIndex + 1,
+            },
+            cell: {
+              userEnteredFormat: { wrapStrategy: "WRAP" },
+            },
+            fields: "userEnteredFormat.wrapStrategy",
+          },
+        });
+      }
+    }
+
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: { requests },
+    });
+
+    console.log(`  ✅ Formatted sheet "${tabName}"`);
+    return true;
+  } catch (err) {
+    console.warn(`  ⚠️ Could not format sheet "${tabName}":`, err);
+    return false;
+  }
+}

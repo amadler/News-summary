@@ -54,6 +54,31 @@ const LlmRawResponseSchema = z.object({
 });
 
 /**
+ * Strip markdown code block fences (```json ... ```) from an LLM response.
+ * Also handles ``` with no language tag, and leading/trailing whitespace.
+ */
+function stripMarkdownFence(raw: string): string {
+  return raw
+    .replace(/^```(?:json)?\s*\n?/i, "")   // opening ```json or ``` (with optional newline)
+    .replace(/\n?```\s*$/m, "")             // closing ``` (with optional newline)
+    .trim();
+}
+
+/**
+ * Attempt to extract a JSON object from a raw string that may contain
+ * markdown fences, leading/trailing text, etc.
+ */
+function extractJson(raw: string): string {
+  // Try to find a JSON object { ... } in the string
+  const braceStart = raw.indexOf("{");
+  const braceEnd = raw.lastIndexOf("}");
+  if (braceStart !== -1 && braceEnd !== -1 && braceEnd > braceStart) {
+    return raw.slice(braceStart, braceEnd + 1);
+  }
+  return raw;
+}
+
+/**
  * Parse and validate the raw LLM response string into an EventClassification.
  * Throws a descriptive error if parsing or validation fails.
  */
@@ -61,9 +86,15 @@ export function parseClassificationResponse(
   raw: string,
   newsId: string,
 ): EventClassification {
+  // Step 1: Strip markdown code fences
+  const cleaned = stripMarkdownFence(raw);
+
+  // Step 2: Extract JSON object from the cleaned string
+  const jsonStr = extractJson(cleaned);
+
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(jsonStr);
   } catch {
     throw new Error(
       `[LLM] Failed to parse JSON response for news ${newsId}: ${raw.slice(0, 200)}`,

@@ -27,7 +27,14 @@ export class GdeltFetcher implements Fetcher {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
 
-      const response = await fetch(url, { signal: controller.signal });
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          Accept: "application/json",
+        },
+      });
       clearTimeout(timeout);
 
       if (!response.ok) {
@@ -37,7 +44,16 @@ export class GdeltFetcher implements Fetcher {
         return [];
       }
 
-      const data = (await response.json()) as GdeltResponse;
+      const text = await response.text();
+      let data: GdeltResponse;
+      try {
+        data = JSON.parse(text) as GdeltResponse;
+      } catch {
+        console.error(
+          `[GdeltFetcher] Invalid JSON response. First 500 chars: ${text.slice(0, 500)}`,
+        );
+        return [];
+      }
 
       if (!data.articles || !Array.isArray(data.articles)) {
         console.warn("[GdeltFetcher] Unexpected response format — no articles array");

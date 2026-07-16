@@ -5,6 +5,21 @@
 ### Added
 - **src/config/parsers.ts** — helper functions: `parseCommaList()`, `parseSourcePriority()` for parsing env values
 - **env vars**: `KEYWORD_ACTORS`, `KEYWORD_THEMES`, `GDELT_QUERY`, `GDELT_TIMESPAN`, `GEMINI_MODEL`, `SOURCE_PRIORITY` — domain-specific config moved from hardcoded code to env
+- **src/jobs/pipeline.types.ts** — `PipelineContext`, `PipelineState`, `PipelineStep` interfaces for pipeline refactor
+- **src/jobs/steps/fetch-news.step.ts** — `FetchNewsStep`: Step 1, fetches from all sources via `Promise.allSettled`
+- **src/jobs/steps/deduplicate.step.ts** — `DeduplicateStep`: Step 2, cross-source deduplication
+- **src/jobs/steps/save-raw-news.step.ts** — `SaveRawNewsStep`: Step 3, saves raw news to SQLite
+- **src/jobs/steps/keyword-filter.step.ts** — `KeywordFilterStep`: Step 4, filters by actors/themes
+- **src/jobs/steps/scoring.step.ts** — `ScoringStep`: Step 5, scores and caps news items
+- **src/jobs/steps/classify.step.ts** — `ClassifyStep`: Step 6, LLM classification with primary+fallback
+- **src/jobs/steps/map-to-assets.step.ts** — `MapToAssetsStep`: Step 7, 3-level rule engine mapping
+- **src/jobs/steps/save-signals.step.ts** — `SaveSignalsStep`: Step 8, saves radar signals to SQLite
+- **src/jobs/steps/sheets-output.step.ts** — `SheetsOutputStep`: Step 9, writes to Google Sheets tabs
+- **src/bootstrap.ts** — centralized bootstrap: `buildClassifiers()`, `buildFetchers()`, `buildSheets()`, `bootstrap()`
+
+- **src/sheets/google-sheets.client.ts** — `formatSheetTab()`: auto-resize columns, freeze header row, bold header with dark background, alternating row colors, text wrapping in selected columns
+- **src/sheets/index.ts** — exports `formatSheetTab` and `FormatOptions` type
+- **src/jobs/steps/sheets-output.step.ts** — now calls `formatSheetTab()` after appending data to each sheet tab (Events, AssetMap, MorningBrief)
 
 ### Changed
 - **src/config/env.ts** — extended schema with 6 new env vars for research topic configuration
@@ -12,12 +27,14 @@
 - **src/config/queries.ts** — simplified: removed hardcoded `gdeltQuery` object and `googleNewsQueries` array; reads GDELT query from `env.GDELT_QUERY` and Google News queries from `env.GOOGLE_NEWS_QUERIES`
 - **src/llm/gemini.classifier.ts** — model name now configurable via `env.GEMINI_MODEL` instead of hardcoded `"gemini-2.0-flash"`
 - **src/fetchers/types.ts** — `SOURCE_PRIORITY` map now parsed from `env.SOURCE_PRIORITY` instead of hardcoded record
-- **src/jobs/morning-radar.job.ts** — pipeline expanded from 8 to 9 steps: added Step 2 (deduplicate) before save; fixed `return` bug in Step 8 (now uses `sheetsEnabled` flag instead of early exit); renamed steps 2-8 → 3-9
+- **src/jobs/morning-radar.job.ts** — rewritten as pipeline orchestrator: iterates over `PipelineStep[]`, each step isolated in try/catch, collects errors in `PipelineContext`
+- **src/index.ts** — simplified: uses `bootstrap()` from `src/bootstrap.ts`, defines `pipelineSteps` array, passes to `runMorningRadar()`
 - **.env.example** — updated with new env vars, aligned `GOOGLE_NEWS_QUERIES` default with queries.ts
 
 ### Fixed
 - **Step 8 early exit bug** — `return;` in sheets tab check exited the entire pipeline instead of just skipping sheets; now uses `sheetsEnabled = false; break;` to continue pipeline execution
 - **Dead code** — `deduplicate()` from `src/filters/dedupe.ts` was never called; now integrated as Step 2 in the pipeline
+- **LLM JSON parsing** — `parseClassificationResponse()` in `src/llm/schemas.ts` now strips markdown code fences (```json) and extracts JSON object via `{...}` boundary before `JSON.parse()`, fixing "Failed to parse JSON response" errors when LLM returns JSON wrapped in markdown blocks
 
 ---
 
