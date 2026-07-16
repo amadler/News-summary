@@ -8,9 +8,26 @@ import type { LLMClassifier } from "../llm/types.js";
 import { filterByKeywords } from "../filters/keyword-filter.js";
 import { rankAndCap } from "../filters/scoring.js";
 import { mapEventToAssets } from "../mapping/map-event-to-assets.js";
-import { appendEvents, appendAssetMap, appendMorningBrief } from "../sheets/index.js";
+import {
+  appendEvents,
+  appendAssetMap,
+  appendMorningBrief,
+} from "../sheets/index.js";
 import { saveRawNews, updateRawNewsStatus, saveRadarSignal } from "../storage/processed-news.repository.js";
 import { env } from "../config/env.js";
+import { initDatabase } from "../storage/sqlite.js";
+import { GdeltFetcher } from "../fetchers/gdelt.fetcher.js";
+import { GoogleNewsRssFetcher } from "../fetchers/google-news-rss.fetcher.js";
+import { GeminiClassifier } from "../llm/gemini.classifier.js";
+import { DeepSeekClassifier } from "../llm/deepseek.classifier.js";
+import {
+  initSheetsClient,
+  getOrCreateSpreadsheet,
+  ensureSheetTab,
+  SHEET_TAB_EVENTS,
+  SHEET_TAB_ASSET_MAP,
+  SHEET_TAB_MORNING_BRIEF,
+} from "../sheets/index.js";
 
 /**
  * Run the full Morning Radar pipeline (8 steps).
@@ -200,14 +217,35 @@ export async function runMorningRadar(
   console.log("📊 Step 8/8: Writing to Google Sheets...");
   if (sheets && spreadsheetId) {
     try {
+      // Ensure all required sheet tabs exist before writing
+      const tabs = [
+        { name: SHEET_TAB_EVENTS, label: "Events" },
+        { name: SHEET_TAB_ASSET_MAP, label: "AssetMap" },
+        { name: SHEET_TAB_MORNING_BRIEF, label: "MorningBrief" },
+      ];
+      for (const tab of tabs) {
+        const ok = await ensureSheetTab(sheets, spreadsheetId, tab.name);
+        if (!ok) {
+          errors.push(`Cannot ensure sheet tab "${tab.label}"`);
+          console.error(`  ❌ Cannot ensure sheet tab "${tab.label}" — skipping step 8`);
+          return;
+        }
+      }
+
       const eventsResult = await appendEvents(sheets, spreadsheetId, signals);
       if (!eventsResult.success) {
         errors.push(`appendEvents: ${eventsResult.error ?? "unknown error"}`);
       }
 
-      const assetMapResult = await appendAssetMap(sheets, spreadsheetId, signals);
+      const assetMapResult = await appendAssetMap(
+        sheets,
+        spreadsheetId,
+        signals,
+      );
       if (!assetMapResult.success) {
-        errors.push(`appendAssetMap: ${assetMapResult.error ?? "unknown error"}`);
+        errors.push(
+          `appendAssetMap: ${assetMapResult.error ?? "unknown error"}`,
+        );
       }
 
       const briefResult = await appendMorningBrief(
@@ -217,7 +255,9 @@ export async function runMorningRadar(
         env.MAX_BRIEF_ROWS,
       );
       if (!briefResult.success) {
-        errors.push(`appendMorningBrief: ${briefResult.error ?? "unknown error"}`);
+        errors.push(
+          `appendMorningBrief: ${briefResult.error ?? "unknown error"}`,
+        );
       }
 
       console.log(`  ✅ Google Sheets updated successfully`);
@@ -244,3 +284,77 @@ export async function runMorningRadar(
     }
   }
 }
+
+// ──────────────────────────────────────────────
+// Main — invoked when this script is run directly
+// ──────────────────────────────────────────────
+
+async function main(): Promise<void> {
+  console.log("🚀 Morning Radar starting...");
+
+  // 1. Initialize database
+  const db = initDatabase();
+
+  // 2. Create fetchers
+  const fetchers: Fetcher[] = [
+    new GdeltFetcher(),
+    new GoogleNewsRssFetcher(),
+  ];
+
+  // 3. Create LLM classifiers
+  const primaryApiKey = env.LLM_PRIMARY_PROVIDER === "gemini"
+    ? env.GEMINI_API_KEY
+    : env.DEEPSEEK_API_KEY;
+  const fallbackApiKey = env.LLM_FALLBACK_PROVIDER === "gemini"
+    ? env.GEMINI_API_KEY
+    : env.DEEPSEEK_API_KEY;
+
+  if (!primaryApiKey) {
+    console.error("❌ Primary API key not configured — set GEMINI_API_KEY or DEEPSEEK_API_KEY in .env");
+    process.exit(1);
+  }
+
+  const llmConfig = {
+    provider: env.LLM_PRIMARY_PROVIDER,
+    apiKey: primaryApiKey,
+    fallbackProvider: env.LLM_FALLBACK_PROVIDER,
+    fallbackApiKey: fallbackApiKey ?? "",
+    maxRetries: 3,
+  };
+
+  const deepseekOptions = {
+    apiUrl: `${env.DEEPSEEK_BASE_URL}/chat/completions`,
+    model: env.DEEPSEEK_MODEL,
+  };
+
+  const primaryClassifier: LLMClassifier = env.LLM_PRIMARY_PROVIDER === "gemini"
+    ? new GeminiClassifier(llmConfig)
+    : new DeepSeekClassifier(llmConfig, deepseekOptions);
+
+  const fallbackClassifier: LLMClassifier = env.LLM_FALLBACK_PROVIDER === "gemini"
+    ? new GeminiClassifier({ ...llmConfig, apiKey: fallbackApiKey ?? "" })
+    : new DeepSeekClassifier({ ...llmConfig, apiKey: fallbackApiKey ?? "" }, deepseekOptions);
+
+  // 4. Initialize Google Sheets (nullable)
+  const sheets = initSheetsClient();
+  const spreadsheetId = sheets ? await getOrCreateSpreadsheet(sheets) : null;
+
+  // 5. Run the pipeline
+  await runMorningRadar(
+    db,
+    fetchers,
+    primaryClassifier,
+    fallbackClassifier,
+    sheets,
+    spreadsheetId,
+  );
+
+  // 6. Cleanup
+  db.close();
+  console.log("👋 Morning Radar finished");
+}
+
+main().catch((err) => {
+  console.error("❌ Morning Radar failed:", err);
+  process.exit(1);
+});

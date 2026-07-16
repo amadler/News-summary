@@ -14,6 +14,10 @@ const envSchema = z.object({
   LLM_PRIMARY_PROVIDER: z.enum(["gemini", "deepseek"]).default("gemini"),
   LLM_FALLBACK_PROVIDER: z.enum(["gemini", "deepseek"]).default("deepseek"),
 
+  // DeepSeek / OpenRouter
+  DEEPSEEK_BASE_URL: z.string().default("https://api.deepseek.com/v1"),
+  DEEPSEEK_MODEL: z.string().default("deepseek-chat"),
+
   // Google Sheets
   GOOGLE_SHEETS_SPREADSHEET_ID: z.string().optional(),
   GOOGLE_SERVICE_ACCOUNT_EMAIL: z.string().optional(),

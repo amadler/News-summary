@@ -4,14 +4,23 @@ import { buildClassificationPrompt, parseClassificationResponse } from "./schema
 
 /**
  * DeepSeek classifier implementing LLMClassifier.
- * Uses native fetch to call DeepSeek API with JSON mode.
+ * Uses native fetch to call DeepSeek API (or OpenRouter) with JSON mode.
+ *
+ * The API URL and model name are configurable so you can point it at
+ * OpenRouter (https://openrouter.ai/api/v1) or any OpenAI-compatible endpoint.
  */
 export class DeepSeekClassifier implements LLMClassifier {
   private readonly config: LLMConfig;
-  private readonly apiUrl = "https://api.deepseek.com/v1/chat/completions";
+  private readonly apiUrl: string;
+  private readonly model: string;
 
-  constructor(config: LLMConfig) {
+  constructor(
+    config: LLMConfig,
+    options?: { apiUrl?: string; model?: string },
+  ) {
     this.config = config;
+    this.apiUrl = options?.apiUrl ?? "https://api.deepseek.com/v1/chat/completions";
+    this.model = options?.model ?? "deepseek-chat";
   }
 
   async classify(news: RawNewsItem): Promise<EventClassification> {
@@ -27,7 +36,7 @@ export class DeepSeekClassifier implements LLMClassifier {
             Authorization: `Bearer ${this.config.apiKey}`,
           },
           body: JSON.stringify({
-            model: "deepseek-chat",
+            model: this.model,
             messages: [
               {
                 role: "system",

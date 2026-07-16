@@ -37,10 +37,13 @@
 - **tests/data/models.test.ts** — testy walidacji zod (poprawne/niepoprawne dane dla wszystkich schematów)
 
 ### Changed
-*(brak)*
+- **src/jobs/morning-radar.job.ts** — fallback classifier now uses `fallbackApiKey` instead of `primaryApiKey` (was sending Gemini key to DeepSeek)
+- **.env** — switched `DEEPSEEK_BASE_URL` from `api.deepseek.com` to `openrouter.ai/api/v1`, set `DEEPSEEK_MODEL` to `deepseek/deepseek-chat`
+- **.env.example** — cleaned up duplicate `DEEPSEEK_MODEL` entries, aligned with OpenRouter config
 
 ### Fixed
-*(brak)*
+- **DeepSeek 401 authentication error** — fallback classifier in `morning-radar.job.ts` was passing `llmConfig.apiKey` (Gemini key) to `DeepSeekClassifier` instead of the fallback API key. Fixed by spreading `{ ...llmConfig, apiKey: fallbackApiKey }` when constructing the fallback classifier.
+- **Empty `DEEPSEEK_API_KEY` in `.env`** — key was blank, causing fallback to send an empty (or wrong) API key. Replaced with OpenRouter key and switched base URL to OpenRouter.
 
 ---
 

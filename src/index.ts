@@ -54,7 +54,10 @@ async function main(): Promise<void> {
   const primaryClassifier =
     primaryProvider === "gemini"
       ? new GeminiClassifier(llmConfig)
-      : new DeepSeekClassifier(llmConfig);
+      : new DeepSeekClassifier(llmConfig, {
+          apiUrl: `${env.DEEPSEEK_BASE_URL}/chat/completions`,
+          model: env.DEEPSEEK_MODEL,
+        });
 
   const fallbackClassifier =
     fallbackProvider === "gemini"
@@ -63,11 +66,17 @@ async function main(): Promise<void> {
           provider: "gemini",
           apiKey: fallbackApiKey ?? "",
         })
-      : new DeepSeekClassifier({
-          ...llmConfig,
-          provider: "deepseek",
-          apiKey: fallbackApiKey ?? "",
-        });
+      : new DeepSeekClassifier(
+          {
+            ...llmConfig,
+            provider: "deepseek",
+            apiKey: fallbackApiKey ?? "",
+          },
+          {
+            apiUrl: `${env.DEEPSEEK_BASE_URL}/chat/completions`,
+            model: env.DEEPSEEK_MODEL,
+          },
+        );
 
   // ── 3. Init fetchers ────────────────────────────────────
   console.log("📡 Initializing fetchers...");
