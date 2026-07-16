@@ -35,6 +35,7 @@
 - **Step 8 early exit bug** — `return;` in sheets tab check exited the entire pipeline instead of just skipping sheets; now uses `sheetsEnabled = false; break;` to continue pipeline execution
 - **Dead code** — `deduplicate()` from `src/filters/dedupe.ts` was never called; now integrated as Step 2 in the pipeline
 - **LLM JSON parsing** — `parseClassificationResponse()` in `src/llm/schemas.ts` now strips markdown code fences (```json) and extracts JSON object via `{...}` boundary before `JSON.parse()`, fixing "Failed to parse JSON response" errors when LLM returns JSON wrapped in markdown blocks
+- **Gaxios `Symbol(gaxios-gaxios-error)` w Google Sheets** — `formatSheetTab()` używał `addConditionalFormatRule` z `CUSTOM_FORMULA` i formułą `=MOD(ROW(),2)=0`, która jest odrzucana przez Google Sheets API (400 Bad Request). Zastąpiono `addBanding` — dedykowanym API do naprzemiennych kolorów wierszy, które nie wymaga formuły.
 
 ---
 

@@ -252,6 +252,18 @@ export async function formatSheetTab(
           },
         },
       },
+      // ── Naprzemienne kolory wierszy (banding) ──
+      {
+        addBanding: {
+          bandedRange: {
+            range: { sheetId, startRowIndex: 1 },
+            rowProperties: {
+              firstBandColor: { red: 0.95, green: 0.95, blue: 0.98 },
+              secondBandColor: { red: 1, green: 1, blue: 1 },
+            },
+          },
+        },
+      },
       // ── Nagłówek: bold + ciemne tło ──
       {
         repeatCell: {
@@ -263,23 +275,6 @@ export async function formatSheetTab(
             },
           },
           fields: "userEnteredFormat(textFormat.bold,textFormat.foregroundColor,backgroundColor)",
-        },
-      },
-      // ── Naprzemienne kolory wierszy (od wiersza 2) ──
-      {
-        addConditionalFormatRule: {
-          rule: {
-            ranges: [{ sheetId, startRowIndex: 1 }],
-            booleanRule: {
-              condition: {
-                type: "CUSTOM_FORMULA",
-                values: [{ userEnteredValue: "=MOD(ROW(),2)=0" }],
-              },
-              format: {
-                backgroundColor: { red: 0.95, green: 0.95, blue: 0.98 },
-              },
-            },
-          },
         },
       },
     ];
