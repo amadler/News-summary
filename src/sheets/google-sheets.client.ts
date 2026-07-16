@@ -253,17 +253,32 @@ export async function formatSheetTab(
         },
       },
       // ── Naprzemienne kolory wierszy (banding) ──
-      {
-        addBanding: {
-          bandedRange: {
-            range: { sheetId, startRowIndex: 1 },
-            rowProperties: {
-              firstBandColor: { red: 0.95, green: 0.95, blue: 0.98 },
-              secondBandColor: { red: 1, green: 1, blue: 1 },
+      // Jeśli arkusz ma już pasmowanie — aktualizuj; jeśli nie — dodaj
+      ...(sheet.bandedRanges?.[0]
+        ? [{
+            updateBanding: {
+              bandedRange: {
+                bandedRangeId: sheet.bandedRanges[0].bandedRangeId,
+                range: { sheetId, startRowIndex: 1 },
+                rowProperties: {
+                  firstBandColor: { red: 0.95, green: 0.95, blue: 0.98 },
+                  secondBandColor: { red: 1, green: 1, blue: 1 },
+                },
+              },
+              fields: "range,rowProperties",
             },
-          },
-        },
-      },
+          }]
+        : [{
+            addBanding: {
+              bandedRange: {
+                range: { sheetId, startRowIndex: 1 },
+                rowProperties: {
+                  firstBandColor: { red: 0.95, green: 0.95, blue: 0.98 },
+                  secondBandColor: { red: 1, green: 1, blue: 1 },
+                },
+              },
+            },
+          }]),
       // ── Nagłówek: bold + ciemne tło ──
       {
         repeatCell: {
