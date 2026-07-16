@@ -36,6 +36,7 @@
 - **Dead code** — `deduplicate()` from `src/filters/dedupe.ts` was never called; now integrated as Step 2 in the pipeline
 - **LLM JSON parsing** — `parseClassificationResponse()` in `src/llm/schemas.ts` now strips markdown code fences (```json) and extracts JSON object via `{...}` boundary before `JSON.parse()`, fixing "Failed to parse JSON response" errors when LLM returns JSON wrapped in markdown blocks
 - **Gaxios `Symbol(gaxios-gaxios-error)` w Google Sheets** — `formatSheetTab()` używał `addConditionalFormatRule` z `CUSTOM_FORMULA` i formułą `=MOD(ROW(),2)=0`, która jest odrzucana przez Google Sheets API (400 Bad Request). Zastąpiono `addBanding` — dedykowanym API do naprzemiennych kolorów wierszy, które nie wymaga formuły.
+- **`addBanding` na drugim uruchomieniu** — Google Sheets API nie pozwala dodać pasmowania do zakresu, który już je ma. `formatSheetTab()` sprawdza teraz `sheet.bandedRanges` z metadanych arkusza: jeśli pasmowanie istnieje, używa `updateBanding` z istniejącym `bandedRangeId`; jeśli nie, używa `addBanding`.
 
 ---
 
