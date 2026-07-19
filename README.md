@@ -281,6 +281,65 @@ Jeśli brak konfiguracji Sheets, pipeline działa bez Sheets (krok 8 pomijany).
 
 ---
 
+## Usage Tracking & Pipeline Logger
+
+Pipeline zapisuje dwa rodzaje danych do SQLite:
+
+### `usage_log` — każde wywołanie API
+
+```sql
+-- Podsumowanie użycia w ostatnich 24h
+SELECT service,
+       COUNT(*) AS requests,
+       SUM(prompt_tokens) AS prompt_tokens,
+       SUM(completion_tokens) AS completion_tokens,
+       SUM(total_tokens) AS total_tokens
+FROM usage_log
+WHERE created_at >= datetime('now', '-1 day')
+GROUP BY service
+ORDER BY requests DESC;
+
+-- Ostatnie 20 błędów API
+SELECT service, operation, error, duration_ms, created_at
+FROM usage_log
+WHERE error IS NOT NULL
+ORDER BY created_at DESC
+LIMIT 20;
+
+-- Koszt LLM w ostatnich 7 dniach
+SELECT date(created_at) AS day,
+       service,
+       SUM(prompt_tokens) AS prompt_tokens,
+       SUM(completion_tokens) AS completion_tokens
+FROM usage_log
+WHERE service IN ('gemini', 'deepseek')
+  AND created_at >= datetime('now', '-7 days')
+GROUP BY day, service
+ORDER BY day DESC;
+```
+
+### `pipeline_log` — logi z każdego kroku pipeline'u
+
+```sql
+-- Błędy z ostatniego uruchomienia
+SELECT step_name, level, message, created_at
+FROM pipeline_log
+WHERE run_id = (SELECT run_id FROM pipeline_log ORDER BY created_at DESC LIMIT 1)
+  AND level = 'error'
+ORDER BY created_at;
+
+-- Statystyki błędów na krok
+SELECT step_name, COUNT(*) AS errors
+FROM pipeline_log
+WHERE level = 'error'
+GROUP BY step_name
+ORDER BY errors DESC;
+```
+
+**Uwaga**: Podsumowanie (`printSummary()`) wyświetla się tylko w konsoli. Surowe dane są zawsze w `usage_log`. Jeśli potrzebujesz trwałych agregatów dziennych — to niskopriorytetowy feature na backlogu.
+
+---
+
 ## Cron schedule
 
 Domyślnie pipeline uruchamia się:

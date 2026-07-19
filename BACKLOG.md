@@ -4,7 +4,10 @@
 - [ ] Feature: osobne abstrakcje dla fetcherów/classifierów (BaseFetcher, BaseLLMClassifier, sheets helper) — pozostałość Phase 4
 
 ## Todo (priorytetowo)
-- (empty)
+- [ ] (niski) Feature: `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów, zapisywana po każdym pipeline'ie
+
+## Backlog (pomysły)
+- `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów, zapisywana po każdym pipeline'ie. Obecnie podsumowanie (`printSummary()`) jest tylko w konsoli, ale surowe dane są w `usage_log` — można zawsze zrobić SELECT.
 
 ## Done (ostatnie 7 dni)
 - [x] Feature: Usage Tracking + Pipeline Logger — śledzenie limitów API, tokenów, logowanie błędów pipeline'u — gałąź: `feature/usage-tracking-and-logging` — 2026-07-19
