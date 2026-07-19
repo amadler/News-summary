@@ -11,7 +11,7 @@ export class ClassifyStep implements PipelineStep {
   readonly name = "Classify";
 
   async execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("🤖 Step 6/9: LLM classification...");
+    ctx.logger.info("Classify", "LLM classification");
 
     const classifications: EventClassification[] = [];
 
@@ -23,8 +23,10 @@ export class ClassifyStep implements PipelineStep {
         updateRawNewsStatus(ctx.db, news.id, "classified");
       } catch (primaryErr) {
         // Fallback to secondary classifier
-        console.warn(
-          `  ⚠️ Primary classifier failed for "${news.title.slice(0, 60)}...", trying fallback...`,
+        ctx.logger.warn(
+          "Classify",
+          `Primary classifier failed for "${news.title.slice(0, 60)}...", trying fallback...`,
+          { newsId: news.id },
         );
         try {
           const classification = await ctx.fallbackClassifier.classify(news);
@@ -36,15 +38,19 @@ export class ClassifyStep implements PipelineStep {
             : String(fallbackErr);
           ctx.errors.push(`LLM classification failed for news ${news.id}: ${msg}`);
           updateRawNewsStatus(ctx.db, news.id, "error");
-          console.error(`  ❌ Both classifiers failed for news ${news.id}`);
+          ctx.logger.error("Classify", `Both classifiers failed for news ${news.id}`, {
+            newsId: news.id,
+            errorType: fallbackErr instanceof Error ? fallbackErr.constructor.name : "Unknown",
+          });
         }
       }
     }
 
     state.classifications = classifications;
 
-    console.log(
-      `  ✅ Classified ${classifications.length}/${state.scoredNews.length} items successfully`,
+    ctx.logger.info(
+      "Classify",
+      `Classified ${classifications.length}/${state.scoredNews.length} items successfully`,
     );
   }
 }

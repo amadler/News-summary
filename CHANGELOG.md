@@ -3,6 +3,26 @@
 ## [Unreleased]
 
 ### Added
+- **src/usage/pipeline-logger.ts** — `PipelineLogger` class: log entries to SQLite `pipeline_log` table with run ID, step name, level, message, news context, error type, and stack trace
+- **src/usage/tracker.ts** — `UsageTracker` class: record API usage (tokens, HTTP status, duration) to SQLite `usage_log` table, estimate costs, print summary
+- **src/usage/rate-limit-guard.ts** — `RateLimitGuard` class: check RPM/TPM limits per service, warn when approaching thresholds
+- **SQLite tables**: `pipeline_log` (run_id, step_name, level, message, error details) and `usage_log` (service, operation, tokens, http_status, duration_ms) in `initDatabase()`
+- **env vars**: `ENABLE_USAGE_TRACKING`, `USAGE_WARN_AT_PERCENT`, `LLM_MONTHLY_BUDGET_USD` — configure usage tracking behaviour
+
+### Changed
+- **src/jobs/pipeline.types.ts** — `PipelineContext` now includes `logger: PipelineLogger` and `usageTracker: UsageTracker`
+- **src/jobs/morning-radar.job.ts** — pipeline now initializes `PipelineLogger`, wraps each step with timing/error logging, prints error summary and usage summary on completion
+- **All 9 pipeline steps** — replaced `console.log`/`console.error` with `ctx.logger.info()`/`ctx.logger.error()` for persistent logging
+- **src/bootstrap.ts** — creates `UsageTracker`, passes it to classifiers and fetchers; `BootstrapResult` includes `usageTracker`
+- **src/llm/gemini.classifier.ts** — extracts `usageMetadata` (promptTokenCount, candidatesTokenCount, totalTokenCount) after each API call and records via `UsageTracker`
+- **src/llm/deepseek.classifier.ts** — extracts `usage` (prompt_tokens, completion_tokens, total_tokens) from API response and records via `UsageTracker`
+- **src/fetchers/gdelt.fetcher.ts** — records HTTP status, duration, and errors to `UsageTracker` after each fetch
+- **src/fetchers/google-news-rss.fetcher.ts** — records duration and errors to `UsageTracker` after each RSS parse
+- **src/jobs/steps/sheets-output.step.ts** — records each Google Sheets API call (ensureSheetTab, appendEvents, appendAssetMap, appendMorningBrief, formatSheetTab) with duration to `UsageTracker`
+- **.env.example** — added `ENABLE_USAGE_TRACKING`, `USAGE_WARN_AT_PERCENT`, `LLM_MONTHLY_BUDGET_USD`
+
+### Fixed
+
 - **src/config/parsers.ts** — helper functions: `parseCommaList()`, `parseSourcePriority()` for parsing env values
 - **env vars**: `KEYWORD_ACTORS`, `KEYWORD_THEMES`, `GDELT_QUERY`, `GDELT_TIMESPAN`, `GEMINI_MODEL`, `SOURCE_PRIORITY` — domain-specific config moved from hardcoded code to env
 - **src/jobs/pipeline.types.ts** — `PipelineContext`, `PipelineState`, `PipelineStep` interfaces for pipeline refactor

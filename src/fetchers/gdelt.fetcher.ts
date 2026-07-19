@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import type { RawNewsItem } from "../data/models.js";
 import { getGdeltUrl } from "../config/queries.js";
 import type { Fetcher } from "./types.js";
+import type { UsageTracker } from "../usage/tracker.js";
 
 /**
  * GDELT Fetcher — pobiera newsy z GDELT Project API.
@@ -11,9 +12,11 @@ import type { Fetcher } from "./types.js";
  */
 export class GdeltFetcher implements Fetcher {
   private readonly timeoutMs: number;
+  private readonly usageTracker?: UsageTracker;
 
-  constructor(timeoutMs = 15_000) {
+  constructor(timeoutMs = 15_000, usageTracker?: UsageTracker) {
     this.timeoutMs = timeoutMs;
+    this.usageTracker = usageTracker;
   }
 
   /**
@@ -22,6 +25,7 @@ export class GdeltFetcher implements Fetcher {
    */
   async fetch(_query: string): Promise<RawNewsItem[]> {
     const url = getGdeltUrl();
+    const startTime = Date.now();
 
     try {
       const controller = new AbortController();
@@ -37,10 +41,18 @@ export class GdeltFetcher implements Fetcher {
       });
       clearTimeout(timeout);
 
+      const durationMs = Date.now() - startTime;
+
       if (!response.ok) {
         console.error(
           `[GdeltFetcher] HTTP ${response.status} ${response.statusText}`
         );
+        this.usageTracker?.record({
+          service: "gdelt",
+          operation: "fetch",
+          httpStatus: response.status,
+          durationMs,
+        });
         return [];
       }
 
@@ -52,13 +64,33 @@ export class GdeltFetcher implements Fetcher {
         console.error(
           `[GdeltFetcher] Invalid JSON response. First 500 chars: ${text.slice(0, 500)}`,
         );
+        this.usageTracker?.record({
+          service: "gdelt",
+          operation: "fetch",
+          httpStatus: response.status,
+          error: "Invalid JSON response",
+          durationMs,
+        });
         return [];
       }
 
       if (!data.articles || !Array.isArray(data.articles)) {
         console.warn("[GdeltFetcher] Unexpected response format — no articles array");
+        this.usageTracker?.record({
+          service: "gdelt",
+          operation: "fetch",
+          httpStatus: response.status,
+          durationMs,
+        });
         return [];
       }
+
+      this.usageTracker?.record({
+        service: "gdelt",
+        operation: "fetch",
+        httpStatus: response.status,
+        durationMs,
+      });
 
       const now = new Date().toISOString();
 
@@ -66,10 +98,23 @@ export class GdeltFetcher implements Fetcher {
         mapGdeltArticle(article, now)
       );
     } catch (err) {
+      const durationMs = Date.now() - startTime;
       if (err instanceof DOMException && err.name === "AbortError") {
         console.error("[GdeltFetcher] Request timed out");
+        this.usageTracker?.record({
+          service: "gdelt",
+          operation: "fetch",
+          error: "Request timed out",
+          durationMs,
+        });
       } else {
         console.error("[GdeltFetcher] Fetch error:", err);
+        this.usageTracker?.record({
+          service: "gdelt",
+          operation: "fetch",
+          error: err instanceof Error ? err.message : String(err),
+          durationMs,
+        });
       }
       return [];
     }

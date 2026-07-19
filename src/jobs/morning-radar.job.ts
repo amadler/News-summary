@@ -1,12 +1,14 @@
 import type { PipelineStep, PipelineContext, PipelineState } from "./pipeline.types.js";
 import type { BootstrapResult } from "../bootstrap.js";
+import { PipelineLogger } from "../usage/pipeline-logger.js";
+import { env } from "../config/env.js";
 
 /**
  * Run the Morning Radar pipeline by executing each step in sequence.
  *
  * Each step is wrapped in try/catch so that a failure in one step
  * does not block subsequent steps. Errors are collected in the context
- * and reported at the end.
+ * and persisted via PipelineLogger.
  *
  * @param deps - Bootstrapped infrastructure dependencies
  * @param steps - Array of pipeline steps to execute in order
@@ -15,6 +17,8 @@ export async function runMorningRadar(
   deps: BootstrapResult,
   steps: PipelineStep[],
 ): Promise<void> {
+  const logger = new PipelineLogger(deps.db);
+
   const ctx: PipelineContext = {
     db: deps.db,
     fetchers: deps.fetchers,
@@ -23,6 +27,8 @@ export async function runMorningRadar(
     sheets: deps.sheets,
     spreadsheetId: deps.spreadsheetId,
     errors: [],
+    logger,
+    usageTracker: deps.usageTracker,
   };
 
   const state: PipelineState = {
@@ -32,28 +38,38 @@ export async function runMorningRadar(
     signals: [],
   };
 
+  logger.info("Pipeline", "Starting Morning Radar pipeline");
+
   for (const step of steps) {
+    const startTime = Date.now();
     try {
+      logger.info(step.name, "Starting step");
       await step.execute(ctx, state);
+      logger.info(step.name, `Completed in ${Date.now() - startTime}ms`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       ctx.errors.push(`Step "${step.name}" failed: ${msg}`);
-      console.error(`  ❌ Step "${step.name}" failed:`, err);
+      logger.error(step.name, `Failed after ${Date.now() - startTime}ms: ${msg}`, {
+        errorType: err instanceof Error ? err.constructor.name : "Unknown",
+        stackTrace: err instanceof Error ? err.stack : undefined,
+      });
     }
   }
 
   // ============================================================
   // Summary
   // ============================================================
+  logger.printErrorSummary();
+
   if (ctx.errors.length === 0) {
-    console.log("✅ Morning radar completed");
+    logger.info("Pipeline", "Morning radar completed successfully");
   } else {
-    console.error(
-      `❌ Morning radar completed with errors (${ctx.errors.length} error(s))`,
-    );
-    for (const err of ctx.errors) {
-      console.error(`  - ${err}`);
-    }
+    logger.warn("Pipeline", `Morning radar completed with ${ctx.errors.length} error(s)`);
+  }
+
+  // Usage tracking summary
+  if (env.ENABLE_USAGE_TRACKING) {
+    ctx.usageTracker.printSummary();
   }
 }
 

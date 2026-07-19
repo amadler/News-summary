@@ -9,6 +9,7 @@ import { GeminiClassifier } from "./llm/gemini.classifier.js";
 import { DeepSeekClassifier } from "./llm/deepseek.classifier.js";
 import { GdeltFetcher } from "./fetchers/gdelt.fetcher.js";
 import { GoogleNewsRssFetcher } from "./fetchers/google-news-rss.fetcher.js";
+import { UsageTracker } from "./usage/tracker.js";
 
 /**
  * Result of bootstrapping all infrastructure dependencies.
@@ -20,12 +21,13 @@ export interface BootstrapResult {
   fallbackClassifier: LLMClassifier;
   sheets: sheets_v4.Sheets | null;
   spreadsheetId: string | null;
+  usageTracker: UsageTracker;
 }
 
 /**
  * Build all LLM classifiers (primary + fallback).
  */
-function buildClassifiers(): {
+function buildClassifiers(usageTracker: UsageTracker): {
   primaryClassifier: LLMClassifier;
   fallbackClassifier: LLMClassifier;
 } {
@@ -63,15 +65,16 @@ function buildClassifiers(): {
 
   const primaryClassifier: LLMClassifier =
     primaryProvider === "gemini"
-      ? new GeminiClassifier(llmConfig)
-      : new DeepSeekClassifier(llmConfig, deepseekOptions);
+      ? new GeminiClassifier(llmConfig, usageTracker)
+      : new DeepSeekClassifier(llmConfig, deepseekOptions, usageTracker);
 
   const fallbackClassifier: LLMClassifier =
     fallbackProvider === "gemini"
-      ? new GeminiClassifier({ ...llmConfig, provider: "gemini", apiKey: fallbackApiKey ?? "" })
+      ? new GeminiClassifier({ ...llmConfig, provider: "gemini", apiKey: fallbackApiKey ?? "" }, usageTracker)
       : new DeepSeekClassifier(
           { ...llmConfig, provider: "deepseek", apiKey: fallbackApiKey ?? "" },
           deepseekOptions,
+          usageTracker,
         );
 
   return { primaryClassifier, fallbackClassifier };
@@ -80,8 +83,8 @@ function buildClassifiers(): {
 /**
  * Build all news fetchers.
  */
-function buildFetchers(): Fetcher[] {
-  return [new GdeltFetcher(), new GoogleNewsRssFetcher()];
+function buildFetchers(usageTracker: UsageTracker): Fetcher[] {
+  return [new GdeltFetcher(undefined, usageTracker), new GoogleNewsRssFetcher(undefined, usageTracker)];
 }
 
 /**
@@ -117,17 +120,20 @@ export async function bootstrap(): Promise<BootstrapResult> {
   console.log("📦 Initializing SQLite...");
   const db = initDatabase();
 
+  // Init UsageTracker
+  const usageTracker = new UsageTracker(db, env.ENABLE_USAGE_TRACKING);
+
   // 2. Init LLM classifiers
   console.log("🤖 Initializing LLM classifiers...");
-  const { primaryClassifier, fallbackClassifier } = buildClassifiers();
+  const { primaryClassifier, fallbackClassifier } = buildClassifiers(usageTracker);
 
   // 3. Init fetchers
   console.log("📡 Initializing fetchers...");
-  const fetchers = buildFetchers();
+  const fetchers = buildFetchers(usageTracker);
 
   // 4. Init Google Sheets (optional)
   console.log("📊 Initializing Google Sheets...");
   const { sheets, spreadsheetId } = await buildSheets();
 
-  return { db, fetchers, primaryClassifier, fallbackClassifier, sheets, spreadsheetId };
+  return { db, fetchers, primaryClassifier, fallbackClassifier, sheets, spreadsheetId, usageTracker };
 }

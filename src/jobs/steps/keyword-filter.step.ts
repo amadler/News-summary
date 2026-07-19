@@ -8,11 +8,11 @@ export class KeywordFilterStep implements PipelineStep {
   readonly name = "KeywordFilter";
 
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("🔍 Step 4/9: Applying keyword filter...");
+    ctx.logger.info("KeywordFilter", "Applying keyword filter");
 
     const before = state.allNews.length;
     state.scoredNews = filterByKeywords(state.allNews);
-    console.log(`  ✅ ${state.scoredNews.length}/${before} passed keyword filter`);
+    ctx.logger.info("KeywordFilter", `${state.scoredNews.length}/${before} passed keyword filter`);
 
     return Promise.resolve();
   }

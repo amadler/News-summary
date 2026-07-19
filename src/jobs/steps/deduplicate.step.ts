@@ -8,11 +8,11 @@ export class DeduplicateStep implements PipelineStep {
   readonly name = "Deduplicate";
 
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("🔁 Step 2/9: Deduplicating news across sources...");
+    ctx.logger.info("Deduplicate", "Deduplicating news across sources");
 
     const before = state.allNews.length;
     state.allNews = deduplicate(state.allNews);
-    console.log(`  ✅ ${state.allNews.length}/${before} after deduplication`);
+    ctx.logger.info("Deduplicate", `${state.allNews.length}/${before} after deduplication`);
 
     return Promise.resolve();
   }

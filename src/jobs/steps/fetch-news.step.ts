@@ -8,7 +8,7 @@ export class FetchNewsStep implements PipelineStep {
   readonly name = "FetchNews";
 
   async execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("📡 Step 1/9: Fetching news from sources...");
+    ctx.logger.info("FetchNews", "Fetching news from sources");
 
     const results = await Promise.allSettled(
       ctx.fetchers.map((f) => f.fetch("")),
@@ -22,10 +22,10 @@ export class FetchNewsStep implements PipelineStep {
           ? result.reason.message
           : String(result.reason);
         ctx.errors.push(`Fetch error: ${reason}`);
-        console.error(`  ❌ Fetcher error: ${reason}`);
+        ctx.logger.error("FetchNews", `Fetcher error: ${reason}`);
       }
     }
 
-    console.log(`  ✅ Fetched ${state.allNews.length} total news items`);
+    ctx.logger.info("FetchNews", `Fetched ${state.allNews.length} total news items`);
   }
 }

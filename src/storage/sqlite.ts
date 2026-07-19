@@ -48,12 +48,52 @@ export function initDatabase(): Database.Database {
   `);
 
   // ──────────────────────────────────────────────
+  // Tabela: pipeline_log
+  // ──────────────────────────────────────────────
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS pipeline_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id TEXT NOT NULL,
+      step_name TEXT NOT NULL,
+      level TEXT NOT NULL DEFAULT 'info',
+      message TEXT NOT NULL,
+      news_id TEXT,
+      error_type TEXT,
+      stack_trace TEXT,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  // ──────────────────────────────────────────────
+  // Tabela: usage_log
+  // ──────────────────────────────────────────────
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS usage_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      service TEXT NOT NULL,
+      operation TEXT NOT NULL,
+      prompt_tokens INTEGER DEFAULT 0,
+      completion_tokens INTEGER DEFAULT 0,
+      total_tokens INTEGER DEFAULT 0,
+      http_status INTEGER,
+      error TEXT,
+      duration_ms INTEGER,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  // ──────────────────────────────────────────────
   // Indeksy
   // ──────────────────────────────────────────────
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_raw_news_url ON raw_news(url);
     CREATE INDEX IF NOT EXISTS idx_raw_news_status ON raw_news(processing_status);
     CREATE INDEX IF NOT EXISTS idx_radar_signals_created ON radar_signals(created_at);
+    CREATE INDEX IF NOT EXISTS idx_pipeline_log_run ON pipeline_log(run_id);
+    CREATE INDEX IF NOT EXISTS idx_pipeline_log_step ON pipeline_log(step_name);
+    CREATE INDEX IF NOT EXISTS idx_pipeline_log_level ON pipeline_log(level);
+    CREATE INDEX IF NOT EXISTS idx_usage_log_service ON usage_log(service);
+    CREATE INDEX IF NOT EXISTS idx_usage_log_created ON usage_log(created_at);
   `);
 
   console.log(`✅ SQLite initialized at ${dbPath}`);

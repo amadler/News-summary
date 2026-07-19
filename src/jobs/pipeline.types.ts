@@ -3,6 +3,8 @@ import type { sheets_v4 } from "googleapis";
 import type { EventClassification, RawNewsItem, RadarSignal } from "../data/models.js";
 import type { Fetcher } from "../fetchers/types.js";
 import type { LLMClassifier } from "../llm/types.js";
+import type { PipelineLogger } from "../usage/pipeline-logger.js";
+import type { UsageTracker } from "../usage/tracker.js";
 
 /**
  * Shared context available to every pipeline step.
@@ -16,6 +18,8 @@ export interface PipelineContext {
   sheets: sheets_v4.Sheets | null;
   spreadsheetId: string | null;
   errors: string[];
+  logger: PipelineLogger;
+  usageTracker: UsageTracker;
 }
 
 /**

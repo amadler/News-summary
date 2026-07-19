@@ -49,6 +49,14 @@ const envSchema = z.object({
   // Algorithmic tuning (🟡)
   GEMINI_MODEL: z.string().default("gemini-2.0-flash"),
   SOURCE_PRIORITY: z.string().default("gdelt=10,google_news_rss=5"),
+
+  // Usage tracking
+  ENABLE_USAGE_TRACKING: z
+    .string()
+    .default("true")
+    .transform((v) => v === "true" || v === "1"),
+  USAGE_WARN_AT_PERCENT: z.coerce.number().min(0).max(100).default(80),
+  LLM_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

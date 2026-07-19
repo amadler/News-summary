@@ -10,12 +10,13 @@ export class ScoringStep implements PipelineStep {
   readonly name = "Scoring";
 
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("📊 Step 5/9: Scoring and ranking...");
+    ctx.logger.info("Scoring", "Scoring and ranking");
 
     const before = state.scoredNews.length;
     state.scoredNews = rankAndCap(state.scoredNews, env.MAX_LLM_NEWS, 3);
-    console.log(
-      `  ✅ ${state.scoredNews.length}/${before} passed scoring (score >= 3, max ${env.MAX_LLM_NEWS})`,
+    ctx.logger.info(
+      "Scoring",
+      `${state.scoredNews.length}/${before} passed scoring (score >= 3, max ${env.MAX_LLM_NEWS})`,
     );
 
     return Promise.resolve();

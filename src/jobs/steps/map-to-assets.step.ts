@@ -11,7 +11,7 @@ export class MapToAssetsStep implements PipelineStep {
   readonly name = "MapToAssets";
 
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("🗺️ Step 7/9: Mapping events to assets...");
+    ctx.logger.info("MapToAssets", "Mapping events to assets");
 
     const signals = state.classifications.map((classification, index) => {
       const mapping = mapEventToAssets(classification, impactRules);
@@ -28,9 +28,7 @@ export class MapToAssetsStep implements PipelineStep {
 
     const mapped = signals.filter((s) => s.ruleMatchType !== "unmapped").length;
     const unmapped = signals.length - mapped;
-    console.log(
-      `  ✅ Mapped ${signals.length} signals (${mapped} mapped, ${unmapped} unmapped)`,
-    );
+    ctx.logger.info("MapToAssets", `Mapped ${signals.length} signals (${mapped} mapped, ${unmapped} unmapped)`);
 
     state.signals = signals;
     return Promise.resolve();

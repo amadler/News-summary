@@ -8,12 +8,12 @@ export class SaveSignalsStep implements PipelineStep {
   readonly name = "SaveSignals";
 
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("💾 Step 8/9: Saving radar signals to SQLite...");
+    ctx.logger.info("SaveSignals", "Saving radar signals to SQLite");
 
     for (const signal of state.signals) {
       saveRadarSignal(ctx.db, signal);
     }
-    console.log(`  ✅ Saved ${state.signals.length} radar signals to SQLite`);
+    ctx.logger.info("SaveSignals", `Saved ${state.signals.length} radar signals to SQLite`);
 
     return Promise.resolve();
   }

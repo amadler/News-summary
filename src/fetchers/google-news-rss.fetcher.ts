@@ -3,6 +3,7 @@ import Parser from "rss-parser";
 import type { RawNewsItem } from "../data/models.js";
 import { getGoogleNewsUrls } from "../config/queries.js";
 import type { Fetcher } from "./types.js";
+import type { UsageTracker } from "../usage/tracker.js";
 
 type CustomFeed = Record<string, unknown>;
 type CustomItem = {
@@ -25,6 +26,12 @@ const parser = new Parser<CustomFeed, CustomItem>({
  * Iteruje po wszystkich URL-ach z `getGoogleNewsUrls()`.
  */
 export class GoogleNewsRssFetcher implements Fetcher {
+  private readonly usageTracker?: UsageTracker;
+
+  constructor(timeoutMs?: number, usageTracker?: UsageTracker) {
+    this.usageTracker = usageTracker;
+  }
+
   /**
    * Fetchuje newsy ze wszystkich zapytań Google News RSS.
    * @param _query Ignorowane — Google News używa predefiniowanych URL-i z configu.
@@ -35,8 +42,16 @@ export class GoogleNewsRssFetcher implements Fetcher {
     const now = new Date().toISOString();
 
     for (const url of urls) {
+      const startTime = Date.now();
       try {
         const feed = await parser.parseURL(url);
+        const durationMs = Date.now() - startTime;
+
+        this.usageTracker?.record({
+          service: "google_news_rss",
+          operation: "fetch",
+          durationMs,
+        });
 
         if (!feed.items || feed.items.length === 0) {
           continue;
@@ -59,10 +74,17 @@ export class GoogleNewsRssFetcher implements Fetcher {
           });
         }
       } catch (err) {
+        const durationMs = Date.now() - startTime;
         console.error(
           `[GoogleNewsRssFetcher] Error fetching ${url}:`,
           err
         );
+        this.usageTracker?.record({
+          service: "google_news_rss",
+          operation: "fetch",
+          error: err instanceof Error ? err.message : String(err),
+          durationMs,
+        });
         // Kontynuuj z kolejnymi URL-ami
       }
     }

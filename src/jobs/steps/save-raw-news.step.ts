@@ -9,11 +9,12 @@ export class SaveRawNewsStep implements PipelineStep {
   readonly name = "SaveRawNews";
 
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
-    console.log("💾 Step 3/9: Saving raw news to SQLite...");
+    ctx.logger.info("SaveRawNews", "Saving raw news to SQLite");
 
     const savedCount = saveRawNews(ctx.db, state.allNews);
-    console.log(
-      `  ✅ Saved ${savedCount} new items to SQLite (${state.allNews.length - savedCount} duplicates skipped)`,
+    ctx.logger.info(
+      "SaveRawNews",
+      `Saved ${savedCount} new items (${state.allNews.length - savedCount} duplicates skipped)`,
     );
 
     return Promise.resolve();
