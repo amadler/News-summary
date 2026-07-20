@@ -12,6 +12,7 @@
 - Schema agent — LLM agent pytający o źródła, model danych, output i generujący kompletny plik `.ts`
 
 ## Done (ostatnie 7 dni)
+- [x] Feature: Ollama local LLM — przepięcie z płatnych API (OpenRouter/Gemini) na lokalny Ollama mistral:latest — gałąź: `feature/ollama-local-llm` — 2026-07-20
 - [x] Feature: Schema-Agnostic Pipeline Framework — gałąź: `feature/schema-agnostic-pipeline` — 2026-07-20
 - [x] Feature: Usage Tracking + Pipeline Logger — śledzenie limitów API, tokenów, logowanie błędów pipeline'u — gałąź: `feature/usage-tracking-and-logging` — 2026-07-19
 - [x] Phase 4: Reszta — formatSheetTab, fix gaxios banding — 2026-07-19
