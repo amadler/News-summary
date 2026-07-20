@@ -1,15 +1,18 @@
 # Backlog
 
 ## Doing
-- [ ] Feature: osobne abstrakcje dla fetcherów/classifierów (BaseFetcher, BaseLLMClassifier, sheets helper) — pozostałość Phase 4
 
 ## Todo (priorytetowo)
-- [ ] (niski) Feature: `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów, zapisywana po każdym pipeline'ie
+- [ ] Phase 5: Schema agent — zaprojektować i zaimplementować agenta generującego schematy przez konwersację
+- [ ] Phase 6: Pierwszy nowy schemat — `fedeveloper_work_search` (justjoin.it RSS + LLM dla ofert pracy)
+- [ ] (niski) Feature: `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów
 
 ## Backlog (pomysły)
-- `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów, zapisywana po każdym pipeline'ie. Obecnie podsumowanie (`printSummary()`) jest tylko w konsoli, ale surowe dane są w `usage_log` — można zawsze zrobić SELECT.
+- `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów, zapisywana po każdym pipeline'ie
+- Schema agent — LLM agent pytający o źródła, model danych, output i generujący kompletny plik `.ts`
 
 ## Done (ostatnie 7 dni)
+- [x] Feature: Schema-Agnostic Pipeline Framework — gałąź: `feature/schema-agnostic-pipeline` — 2026-07-20
 - [x] Feature: Usage Tracking + Pipeline Logger — śledzenie limitów API, tokenów, logowanie błędów pipeline'u — gałąź: `feature/usage-tracking-and-logging` — 2026-07-19
 - [x] Phase 4: Reszta — formatSheetTab, fix gaxios banding — 2026-07-19
 - [x] Phase 3: Pipeline refactor — rozbić morning-radar.job.ts na PipelineStep + osobne pliki — 2026-07-16

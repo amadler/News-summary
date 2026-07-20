@@ -19,17 +19,21 @@ export interface BootstrapResult {
   fetchers: Fetcher[];
   primaryClassifier: LLMClassifier;
   fallbackClassifier: LLMClassifier;
+  llmConfig: LLMConfig;
   sheets: sheets_v4.Sheets | null;
   spreadsheetId: string | null;
   usageTracker: UsageTracker;
 }
 
 /**
- * Build all LLM classifiers (primary + fallback).
+ * Build LLM config and classifiers.
  */
-function buildClassifiers(usageTracker: UsageTracker): {
-  primaryClassifier: LLMClassifier;
-  fallbackClassifier: LLMClassifier;
+function buildLlmConfig(): {
+  llmConfig: LLMConfig;
+  primaryProvider: string;
+  fallbackProvider: string;
+  primaryApiKey: string;
+  fallbackApiKey: string | undefined;
 } {
   const primaryProvider = env.LLM_PRIMARY_PROVIDER;
   const fallbackProvider = env.LLM_FALLBACK_PROVIDER;
@@ -58,6 +62,23 @@ function buildClassifiers(usageTracker: UsageTracker): {
     maxRetries: 3,
   };
 
+  return { llmConfig, primaryProvider, fallbackProvider, primaryApiKey, fallbackApiKey };
+}
+
+/**
+ * Build all LLM classifiers (primary + fallback).
+ */
+function buildClassifiers(
+  usageTracker: UsageTracker,
+  llmConfig: LLMConfig,
+  primaryProvider: string,
+  fallbackProvider: string,
+  primaryApiKey: string,
+  fallbackApiKey: string | undefined,
+): {
+  primaryClassifier: LLMClassifier;
+  fallbackClassifier: LLMClassifier;
+} {
   const deepseekOptions = {
     apiUrl: `${env.DEEPSEEK_BASE_URL}/chat/completions`,
     model: env.DEEPSEEK_MODEL,
@@ -123,9 +144,17 @@ export async function bootstrap(): Promise<BootstrapResult> {
   // Init UsageTracker
   const usageTracker = new UsageTracker(db, env.ENABLE_USAGE_TRACKING);
 
-  // 2. Init LLM classifiers
-  console.log("🤖 Initializing LLM classifiers...");
-  const { primaryClassifier, fallbackClassifier } = buildClassifiers(usageTracker);
+  // 2. Init LLM config + classifiers
+  console.log("🤖 Initializing LLM config and classifiers...");
+  const { llmConfig, primaryProvider, fallbackProvider, primaryApiKey, fallbackApiKey } = buildLlmConfig();
+  const { primaryClassifier, fallbackClassifier } = buildClassifiers(
+    usageTracker,
+    llmConfig,
+    primaryProvider,
+    fallbackProvider,
+    primaryApiKey,
+    fallbackApiKey,
+  );
 
   // 3. Init fetchers
   console.log("📡 Initializing fetchers...");
@@ -135,5 +164,5 @@ export async function bootstrap(): Promise<BootstrapResult> {
   console.log("📊 Initializing Google Sheets...");
   const { sheets, spreadsheetId } = await buildSheets();
 
-  return { db, fetchers, primaryClassifier, fallbackClassifier, sheets, spreadsheetId, usageTracker };
+  return { db, fetchers, primaryClassifier, fallbackClassifier, llmConfig, sheets, spreadsheetId, usageTracker };
 }
