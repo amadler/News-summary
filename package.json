@@ -8,10 +8,12 @@
     "dev": "tsx src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "morning": "tsx src/jobs/morning-radar.job.ts",
+    "morning": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "validate": "tsx src/index.ts --validate",
+    "list-schemas": "tsx src/index.ts --list"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

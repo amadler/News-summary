@@ -3,6 +3,31 @@
 ## [Unreleased]
 
 ### Added
+- **Schema-Agnostic Pipeline Framework** — nowy framework pozwalający na uruchamianie pipeline'u dla dowolnego research topicu przez pojedyncze CLI
+- **`src/core/schema.types.ts`** — `SchemaDefinition<TLLMOutput, TTransformed>`: generyczny interfejs kontraktu dla schematów
+- **`src/core/schema.validator.ts`** — `SchemaDefinitionSchema` (Zod) + `validateSchema()`: runtime walidacja struktury schematu
+- **`src/core/schema.loader.ts`** — `loadSchema()`, `discoverSchemas()`: dynamiczne ładowanie schematów z katalogu `schemas/`
+- **`src/core/build-steps.ts`** — `buildSteps(schema)`: generuje tablicę `PipelineStep[]` z definicji schematu
+- **`src/core/llm-executor.ts`** — `LlmExecutor<TLLMOutput>`: generyczny executor LLM wspierający Gemini i DeepSeek, z retry + fallback, działający z dowolnym promptem i outputSchema
+- **`src/core/pipeline-runner.ts`** — `runSchemaPipeline()`: generyczny runner pipeline'u dla schematów
+- **`src/core/steps/`** — 6 generycznych/kofigurowalnych kroków pipeline'u:
+  - `SchemaClassifyStep` — LLM ekstrakcja z promptem i outputSchema z schematu
+  - `SchemaKeywordFilterStep` — filtrowanie po keywords z schematu
+  - `SchemaScoringStep` — scoring z scorerem z schematu
+  - `TransformStep` — opcjonalny krok transformacji post-LLM
+  - `SaveResultsStep` — zapis do per-schema SQLite przez storage config
+  - `SchemaSheetsOutputStep` — zapis do Google Sheets przez output config
+- **`schemas/morning-radar.ts`** — pierwszy schemat: przeniesienie istniejącej logiki Morning Radar do formatu `SchemaDefinition`
+- **CLI**: `npm run morning <schema-name>` — uruchom pipeline dla schematu; `npm run validate <schema-name>` — walidacja schematu; `npm run list-schemas` — lista dostępnych schematów
+- **`src/jobs/pipeline.types.ts`** — `PipelineContext` rozszerzony o `llmConfig: LLMConfig` i `schemaName?: string`
+- **`src/bootstrap.ts`** — `BootstrapResult` rozszerzony o `llmConfig: LLMConfig`; refaktor `buildClassifiers()` na `buildLlmConfig()` + `buildClassifiers()`
+
+### Changed
+- **`src/index.ts`** — przebudowany na CLI z 4 trybami: `cron` (legacy), `schema` (schema-agnostic), `validate`, `list`
+- **`package.json`** — `"morning"` zmieniony na `tsx src/index.ts` (z `src/jobs/morning-radar.job.ts`); dodane `validate` i `list-schemas` skrypty
+- **`tsconfig.json`** — `rootDir` zmieniony na `"."` (z `"src"`), `include` rozszerzony o `schemas/**/*`
+
+### Added
 - **src/usage/pipeline-logger.ts** — `PipelineLogger` class: log entries to SQLite `pipeline_log` table with run ID, step name, level, message, news context, error type, and stack trace
 - **src/usage/tracker.ts** — `UsageTracker` class: record API usage (tokens, HTTP status, duration) to SQLite `usage_log` table, estimate costs, print summary
 - **src/usage/rate-limit-guard.ts** — `RateLimitGuard` class: check RPM/TPM limits per service, warn when approaching thresholds

@@ -1,0 +1,99 @@
+import type Database from "better-sqlite3";
+import type { sheets_v4 } from "googleapis";
+import type { LLMConfig, LLMClassifier } from "../llm/types.js";
+import type { Fetcher } from "../fetchers/types.js";
+import type { PipelineStep, PipelineContext, PipelineState } from "../jobs/pipeline.types.js";
+import type { SchemaDefinition } from "./schema.types.js";
+import { PipelineLogger } from "../usage/pipeline-logger.js";
+import { UsageTracker } from "../usage/tracker.js";
+import { env } from "../config/env.js";
+import { buildSteps } from "./build-steps.js";
+
+/**
+ * Result of bootstrapping infrastructure for a schema run.
+ */
+export interface SchemaBootstrapResult {
+  db: Database.Database;
+  fetchers: Fetcher[];
+  primaryClassifier: LLMClassifier;
+  fallbackClassifier: LLMClassifier;
+  llmConfig: LLMConfig;
+  sheets: sheets_v4.Sheets | null;
+  spreadsheetId: string | null;
+  usageTracker: UsageTracker;
+}
+
+/**
+ * Run a full pipeline for a given schema.
+ *
+ * 1. Loads the schema
+ * 2. Builds pipeline steps from the schema
+ * 3. Executes each step in sequence
+ * 4. Collects errors and logs results
+ *
+ * @param deps - Bootstrapped infrastructure dependencies
+ * @param schema - The schema definition to run
+ */
+export async function runSchemaPipeline(
+  deps: SchemaBootstrapResult,
+  schema: SchemaDefinition,
+): Promise<void> {
+  const logger = new PipelineLogger(deps.db);
+  const steps = buildSteps(schema);
+
+  const ctx: PipelineContext = {
+    db: deps.db,
+    fetchers: deps.fetchers,
+    primaryClassifier: deps.primaryClassifier,
+    fallbackClassifier: deps.fallbackClassifier,
+    llmConfig: deps.llmConfig,
+    sheets: deps.sheets,
+    spreadsheetId: deps.spreadsheetId,
+    errors: [],
+    logger,
+    usageTracker: deps.usageTracker,
+    schemaName: schema.name,
+  };
+
+  const state: PipelineState = {
+    allNews: [],
+    scoredNews: [],
+    classifications: [],
+    signals: [],
+  };
+
+  logger.info("Pipeline", `Starting schema pipeline: ${schema.name} (${schema.description})`);
+
+  for (const step of steps) {
+    const startTime = Date.now();
+    try {
+      logger.info(step.name, "Starting step");
+      await step.execute(ctx, state);
+      logger.info(step.name, `Completed in ${Date.now() - startTime}ms`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      ctx.errors.push(`Step "${step.name}" failed: ${msg}`);
+      logger.error(step.name, `Failed after ${Date.now() - startTime}ms: ${msg}`, {
+        errorType: err instanceof Error ? err.constructor.name : "Unknown",
+        stackTrace: err instanceof Error ? err.stack : undefined,
+      });
+    }
+  }
+
+  // ── Summary ──────────────────────────────────────────────
+  logger.printErrorSummary();
+
+  if (ctx.errors.length === 0) {
+    logger.info("Pipeline", `Schema "${schema.name}" completed successfully`);
+  } else {
+    logger.warn(
+      "Pipeline",
+      `Schema "${schema.name}" completed with ${ctx.errors.length} error(s)`,
+    );
+  }
+
+  // Usage tracking summary
+  if (env.ENABLE_USAGE_TRACKING) {
+    ctx.usageTracker.printSummary();
+  }
+}

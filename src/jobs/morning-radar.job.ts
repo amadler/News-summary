@@ -24,6 +24,7 @@ export async function runMorningRadar(
     fetchers: deps.fetchers,
     primaryClassifier: deps.primaryClassifier,
     fallbackClassifier: deps.fallbackClassifier,
+    llmConfig: deps.llmConfig,
     sheets: deps.sheets,
     spreadsheetId: deps.spreadsheetId,
     errors: [],
