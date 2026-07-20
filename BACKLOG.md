@@ -12,6 +12,7 @@
 - Schema agent — LLM agent pytający o źródła, model danych, output i generujący kompletny plik `.ts`
 
 ## Done (ostatnie 7 dni)
+- [x] **Skill: create-schema** — utworzenie `.roo/skills/create-schema/SKILL.md` + `schemas/__template__.ts` — skill dla agenta do generowania nowych schematów przez konwersację — 2026-07-20
 - [x] **Merge do mastera** — `feature/schema-agnostic-pipeline` + `feature/ollama-local-llm` — 2026-07-20
 - [x] Feature: Ollama local LLM — przepięcie z płatnych API (OpenRouter/Gemini) na lokalny Ollama mistral:latest — gałąź: `feature/ollama-local-llm` — 2026-07-20
 - [x] Feature: Schema-Agnostic Pipeline Framework — gałąź: `feature/schema-agnostic-pipeline` — 2026-07-20

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- **Skill: create-schema** — nowy skill `.roo/skills/create-schema/SKILL.md` + szablon `schemas/__template__.ts` — agent generujący kompletny plik schemy przez konwersację z użytkownikiem. Implementacja Phase 5 (Schema Agent) z ADR 0003.
+- **Template: `schemas/__template__.ts`** — szablon z `// TODO:` do wypełnienia przez agenta przy tworzeniu nowego schematu badawczego
+
 ### Merged
 - **`feature/schema-agnostic-pipeline`** → `master` — Schema-Agnostic Pipeline Framework
 - **`feature/ollama-local-llm`** → `master` — lokalny Ollama zamiast płatnych API
