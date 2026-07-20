@@ -1,7 +1,8 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { LLMConfig } from "../llm/types.js";
 import type { UsageTracker } from "../usage/tracker.js";
 import type { RawNewsItem } from "../data/models.js";
+import { env } from "../config/env.js";
 
 /**
  * Result of a generic LLM extraction.
@@ -169,13 +170,8 @@ export class LlmExecutor<TLLMOutput extends Record<string, unknown>> {
     userPrompt: string,
     newsId: string,
   ): Promise<LlmExtractionResult<TLLMOutput>> {
-    const baseUrl =
-      provider === "deepseek"
-        ? "https://api.deepseek.com/v1"
-        : "https://api.deepseek.com/v1";
-
-    const apiUrl = `${baseUrl}/chat/completions`;
-    const model = "deepseek-chat";
+    const apiUrl = `${env.DEEPSEEK_BASE_URL}/chat/completions`;
+    const model = env.DEEPSEEK_MODEL;
 
     const response = await fetch(apiUrl, {
       method: "POST",

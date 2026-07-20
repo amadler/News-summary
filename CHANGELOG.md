@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+- **Ollama local LLM** — przepięcie z płatnych API (OpenRouter/Gemini) na lokalny Ollama `mistral:latest`. Zmiany:
+  - `.env` — `DEEPSEEK_BASE_URL=http://localhost:11434/v1`, `DEEPSEEK_MODEL=mistral:latest`, `DEEPSEEK_API_KEY=ollama` (placeholder)
+  - `src/core/llm-executor.ts` — naprawiony hardcodowany `baseUrl`; teraz używa `env.DEEPSEEK_BASE_URL` i `env.DEEPSEEK_MODEL` zamiast stałych
+  - `.env.example` — zaktualizowany do domyślnej konfiguracji Ollama
+  - `ENABLE_USAGE_TRACKING=false` — lokalny LLM jest darmowy, nie trzeba śledzić kosztów
+- **Usunięto** — `GEMINI_API_KEY` z `.env` (niepotrzebny przy lokalnym deepseek providerze)
+
 ### Added
 - **Schema-Agnostic Pipeline Framework** — nowy framework pozwalający na uruchamianie pipeline'u dla dowolnego research topicu przez pojedyncze CLI
 - **`src/core/schema.types.ts`** — `SchemaDefinition<TLLMOutput, TTransformed>`: generyczny interfejs kontraktu dla schematów
