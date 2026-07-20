@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Merged
+- **`feature/schema-agnostic-pipeline`** → `master` — Schema-Agnostic Pipeline Framework
+- **`feature/ollama-local-llm`** → `master` — lokalny Ollama zamiast płatnych API
+
 ### Changed
 - **Ollama local LLM** — przepięcie z płatnych API (OpenRouter/Gemini) na lokalny Ollama `mistral:latest`. Zmiany:
   - `.env` — `DEEPSEEK_BASE_URL=http://localhost:11434/v1`, `DEEPSEEK_MODEL=mistral:latest`, `DEEPSEEK_API_KEY=ollama` (placeholder)
