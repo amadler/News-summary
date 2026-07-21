@@ -285,8 +285,8 @@ export async function formatSheetTab(
           range: { sheetId, startRowIndex: 0, endRowIndex: 1 },
           cell: {
             userEnteredFormat: {
-              textFormat: { bold: true, foregroundColorStyle: { themeColor: "WHITE" } },
-              backgroundColorStyle: { themeColor: "DARK_GRAY_1" },
+              textFormat: { bold: true, foregroundColorStyle: { rgbColor: { red: 1, green: 1, blue: 1 } } },
+              backgroundColorStyle: { rgbColor: { red: 0.2, green: 0.2, blue: 0.2 } },
             },
           },
           fields: "userEnteredFormat(textFormat.bold,textFormat.foregroundColorStyle,backgroundColorStyle)",

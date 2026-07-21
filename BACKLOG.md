@@ -3,13 +3,15 @@
 ## Doing
 
 ## Todo (priorytetowo)
+- [ ] Fix: Google Sheets `themeColor` → `rgbColor` — themeColor("WHITE"/"DARK_GRAY_1") są niepoprawne w Google Sheets API v4, zastąpić rgbColor
+- [ ] **Phase 6: HttpFetcherEngine + mappers** — zastąpić martwy JustJoinRssFetcher generycznym HttpFetcherEngine + mapperami dla JustJoin.it, NoFluffJobs, Pracuj.pl. Szczegóły: `plans/job-scraper-engine-plan.md`
 - [ ] Phase 5: Schema agent — zaprojektować i zaimplementować agenta generującego schematy przez konwersację
-- [ ] Phase 6: Pierwszy nowy schemat — `fedeveloper_work_search` (justjoin.it RSS + LLM dla ofert pracy)
 - [ ] (niski) Feature: `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów
 
 ## Backlog (pomysły)
 - `usage_daily_summary` — tabela z dziennymi agregatami tokenów/kosztów, zapisywana po każdym pipeline'ie
 - Schema agent — LLM agent pytający o źródła, model danych, output i generujący kompletny plik `.ts`
+- **Web Scraper Module** — (DEPRECATED) Zastąpiony przez HttpFetcherEngine + mappers. Portale mają JSON API, Playwright niepotrzebny.
 
 ## Done (ostatnie 7 dni)
 - [x] **Skill: create-schema** — utworzenie `.roo/skills/create-schema/SKILL.md` + `schemas/__template__.ts` — skill dla agenta do generowania nowych schematów przez konwersację — 2026-07-20

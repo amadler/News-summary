@@ -121,6 +121,6 @@ flowchart LR
 
 ### Phase 6: Pierwszy nowy schemat (manualnie)
 - [ ] Utworzyć `schemas/fedeveloper_work_search.ts` recznie
-- [ ] Dodać fetcher RSS dla justjoin.it
+- [ ] Dodać fetcher API dla justjoin.it (HttpFetcherEngine + JustJoinApiMapper) — szczegóły: `plans/job-scraper-engine-plan.md`
 - [ ] Skonfigurować LLM prompt dla ofert pracy
 - [ ] Uruchomić: `npm run morning fedeveloper_work_search`

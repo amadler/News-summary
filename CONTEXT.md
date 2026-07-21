@@ -115,3 +115,45 @@ Ranking sygnałów do porannego briefu (max 10):
 2. Sortuj: eventStrength malejąco
 3. Tie-break: novelty wyższe = wyżej
 4. Jeśli < 10: uzupełnij isMarketRelevant = false z najwyższym strength
+
+---
+
+## Domain-specific: Job Scraper (nowy pipeline)
+
+### FetcherConfig
+Kontrakt między pipeline'em a fetcherem. Pipeline przekazuje:
+- `query` — główne zapytanie (np. "Angular")
+- `filters` — dodatkowe filtry per portal (np. `{ experienceLevel: "senior" }`)
+- `maxItems` — limit ofert do pobrania
+
+### HttpFetcherEngine
+Generyczny silnik HTTP do scrapowania portali z wewnętrznym REST API.
+Zarządza: paginacją (offset/page/cursor), rate limitingiem (delay + jitter),
+retry z backoffem, User-Agent rotation. Nie ma dostępu do bazy danych —
+tylko zwraca surowe dane.
+
+### ResponseMapper
+Osobna klasa per portal, która parsuje JSON z API portalu i mapuje
+na `RawNewsItem[]`. Odpowiada za: ekstrakcję tablicy items z JSON-a,
+mapowanie pól (title, company, salary, skills, URL), ekstrakcję paginacji.
+
+### Portal API (wewnętrzne)
+Niepubliczne REST API używane przez SPA portalu. Przykłady:
+- JustJoin.it: `GET /api/candidate-api/offers?skills=...`
+- NoFluffJobs: `POST /api/search/posting`
+- Pracuj.pl: `GET /massachusetts.pracuj.pl/recommendedJobOffers/listing/grouped`
+
+### PartialFailureError
+Błąd zbierający listę błędów z poszczególnych fetcherów. Nie przerywa
+pipeline'u — każdy fetcher działa niezależnie. Na końcu pipeline'u
+loguje podsumowanie: które źródła działały, które nie.
+
+### Deduplikacja międzyportelowa
+Deduplikacja ofert pracy po tytule + firmie, wykonywana po zebraniu
+wyników ze wszystkich fetcherów (a nie wewnątrz fetchera).
+Istniejący `DeduplicateStep` w pipeline'ie.
+
+### Scraper placement (decyzja)
+Silnik scrapujący (HttpFetcherEngine + mappers) żyje wewnątrz
+`morning-radar` w katalogu `src/fetchers/`. W przyszłości może być
+wydzielony do osobnego pakietu, gdy liczba portali przekroczy 5+.
