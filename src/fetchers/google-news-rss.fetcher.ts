@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import Parser from "rss-parser";
 import type { RawNewsItem } from "../data/models.js";
 import { getGoogleNewsUrls } from "../config/queries.js";
-import type { Fetcher } from "./types.js";
+import type { Fetcher, FetcherConfig } from "./types.js";
 import type { UsageTracker } from "../usage/tracker.js";
 
 type CustomFeed = Record<string, unknown>;
@@ -34,9 +34,9 @@ export class GoogleNewsRssFetcher implements Fetcher {
 
   /**
    * Fetchuje newsy ze wszystkich zapytań Google News RSS.
-   * @param _query Ignorowane — Google News używa predefiniowanych URL-i z configu.
+   * @param _config Ignorowane — Google News używa predefiniowanych URL-i z configu.
    */
-  async fetch(_query: string): Promise<RawNewsItem[]> {
+  async fetch(_config: FetcherConfig): Promise<RawNewsItem[]> {
     const urls = getGoogleNewsUrls();
     const results: RawNewsItem[] = [];
     const now = new Date().toISOString();

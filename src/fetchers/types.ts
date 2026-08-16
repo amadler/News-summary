@@ -3,11 +3,24 @@ import { env } from "../config/env.js";
 import { parseSourcePriority } from "../config/parsers.js";
 
 /**
+ * Bogatszy konfig do fetchowania — zamiast gołego stringa.
+ * Pozwala przekazać filtry, limit i inne parametry do fetchera.
+ */
+export interface FetcherConfig {
+  /** Główne zapytanie (słowa kluczowe, fraza wyszukiwania). */
+  query: string;
+  /** Opcjonalne filtry per-portal (np. experienceLevel, location). */
+  filters?: Record<string, string>;
+  /** Maksymalna liczba itemów do pobrania (0 = bez limitu). */
+  maxItems?: number;
+}
+
+/**
  * Interfejs Fetcher — każdy adapter źródła implementuje tę metodę.
  */
 export interface Fetcher {
   /** Pobiera newsy dla danego zapytania. */
-  fetch(query: string): Promise<RawNewsItem[]>;
+  fetch(config: FetcherConfig): Promise<RawNewsItem[]>;
 }
 
 /**

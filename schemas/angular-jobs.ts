@@ -2,7 +2,9 @@ import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
 import type { SchemaDefinition } from "../src/core/schema.types.js";
 import type { RawNewsItem } from "../src/data/models.js";
-import { JustJoinRssFetcher } from "../src/fetchers/justjoin-rss.fetcher.js";
+import { JustJoinApiFetcher } from "../src/fetchers/justjoin-api.fetcher.js";
+import { NoFluffJobsApiFetcher } from "../src/fetchers/nofluff-api.fetcher.js";
+import { PracujPlApiFetcher } from "../src/fetchers/pracuj-pl.fetcher.js";
 
 // ─────────────────────────────────────────────────────────────
 // LLM Output Schema
@@ -57,7 +59,13 @@ const angularJobsSchema: SchemaDefinition<
     "Senior Frontend Developer (Angular) job listings — hybryda/office, salary >= 18k PLN B2B, preferowane nowe technologie, przemysł, eko",
 
   // ── Phase 1: Fetch ──────────────────────────────────────
-  fetchers: [new JustJoinRssFetcher()],
+  defaultQuery: "angular senior frontend",
+  maxItems: 20,
+  fetchers: [
+    new JustJoinApiFetcher(),
+    new NoFluffJobsApiFetcher(),
+    new PracujPlApiFetcher(),
+  ],
 
   // ── Phase 2: Filter & Score ─────────────────────────────
   keywords: [

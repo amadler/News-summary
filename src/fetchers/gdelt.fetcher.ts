@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import type { RawNewsItem } from "../data/models.js";
 import { getGdeltUrl } from "../config/queries.js";
-import type { Fetcher } from "./types.js";
+import type { Fetcher, FetcherConfig } from "./types.js";
 import type { UsageTracker } from "../usage/tracker.js";
 
 /**
@@ -21,9 +21,9 @@ export class GdeltFetcher implements Fetcher {
 
   /**
    * Fetchuje newsy z GDELT API.
-   * @param _query Ignorowane — GDELT używa predefiniowanego zapytania z configu.
+   * @param _config Ignorowane — GDELT używa predefiniowanego zapytania z configu.
    */
-  async fetch(_query: string): Promise<RawNewsItem[]> {
+  async fetch(_config: FetcherConfig): Promise<RawNewsItem[]> {
     const url = getGdeltUrl();
     const startTime = Date.now();
 

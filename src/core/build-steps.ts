@@ -28,7 +28,12 @@ export function buildSteps(schema: SchemaDefinition): PipelineStep[] {
   const steps: PipelineStep[] = [];
 
   // ── Phase 1: Fetch ───────────────────────────────────────
-  steps.push(new FetchNewsStep());
+  steps.push(
+    new FetchNewsStep({
+      query: schema.defaultQuery,
+      maxItems: schema.maxItems,
+    }),
+  );
   steps.push(new DeduplicateStep());
   steps.push(new SaveRawNewsStep());
 

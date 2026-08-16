@@ -26,6 +26,12 @@ export interface SchemaDefinition<
   /** Data source fetchers to use. */
   fetchers: Fetcher[];
 
+  /** Default search query passed to each fetcher via FetcherConfig. */
+  defaultQuery?: string;
+
+  /** Maximum items to fetch (passed to FetcherConfig.maxItems). */
+  maxItems?: number;
+
   // ── Phase 2: Filter & Score (optional) ──────────────────────
   /** Keywords to filter news by (optional — if absent, no keyword filtering). */
   keywords?: string[];
