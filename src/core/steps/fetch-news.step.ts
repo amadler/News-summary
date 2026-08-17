@@ -1,5 +1,5 @@
 import type { FetcherConfig } from "../../fetchers/types.js";
-import type { PipelineStep, PipelineContext, PipelineState } from "../pipeline.types.js";
+import type { PipelineStep, PipelineContext, PipelineState } from "../../jobs/pipeline.types.js";
 
 /**
  * Step 1: Fetch news from all configured sources.

@@ -216,10 +216,10 @@ export class LlmExecutor<TLLMOutput extends Record<string, unknown>> {
       data: parsed,
       usage: data.usage
         ? {
-            promptTokens: data.usage.prompt_tokens,
-            completionTokens: data.usage.completion_tokens,
-            totalTokens: data.usage.total_tokens,
-          }
+          promptTokens: data.usage.prompt_tokens,
+          completionTokens: data.usage.completion_tokens,
+          totalTokens: data.usage.total_tokens,
+        }
         : undefined,
     };
   }

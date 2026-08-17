@@ -23,15 +23,7 @@ export class SchemaScoringStep implements PipelineStep {
 
     const before = state.scoredNews.length;
 
-    // Apply the schema's scorer and sort
-    const scored = state.scoredNews
-      .map((item) => ({ item, score: this.scorer(item) }))
-      .filter((entry) => entry.score >= 3)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, env.MAX_LLM_NEWS)
-      .map((entry) => entry.item);
-
-    state.scoredNews = scored;
+    state.scoredNews = rankAndCap(state.scoredNews, env.MAX_LLM_NEWS, 3);;
 
     ctx.logger.info(
       "Scoring",

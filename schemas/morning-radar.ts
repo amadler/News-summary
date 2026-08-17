@@ -90,7 +90,7 @@ const morningRadarSchema: SchemaDefinition<MorningRadarLLMOutput, RadarSignalDat
 
   // ── Phase 1: Fetch ──────────────────────────────────────
   fetchers: [
-    new GdeltFetcher(),
+    // new GdeltFetcher(), commented due 20s timeouts and error 
     new GoogleNewsRssFetcher(),
   ],
 

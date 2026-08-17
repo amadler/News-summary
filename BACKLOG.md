@@ -3,6 +3,7 @@
 ## Doing
 
 ## Todo (priorytetowo)
+- [ ] Fix: Database connection closed wisi i nie wychodzi z plikacji
 - [ ] Fix: Google Sheets `themeColor` → `rgbColor` — themeColor("WHITE"/"DARK_GRAY_1") są niepoprawne w Google Sheets API v4, zastąpić rgbColor
 - [ ] **Phase 6: HttpFetcherEngine + mappers** — zastąpić martwy JustJoinRssFetcher generycznym HttpFetcherEngine + mapperami dla JustJoin.it, NoFluffJobs, Pracuj.pl. Szczegóły: `plans/job-scraper-engine-plan.md`
 - [ ] Phase 5: Schema agent — zaprojektować i zaimplementować agenta generującego schematy przez konwersację

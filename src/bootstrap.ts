@@ -93,10 +93,10 @@ function buildClassifiers(
     fallbackProvider === "gemini"
       ? new GeminiClassifier({ ...llmConfig, provider: "gemini", apiKey: fallbackApiKey ?? "" }, usageTracker)
       : new DeepSeekClassifier(
-          { ...llmConfig, provider: "deepseek", apiKey: fallbackApiKey ?? "" },
-          deepseekOptions,
-          usageTracker,
-        );
+        { ...llmConfig, provider: "deepseek", apiKey: fallbackApiKey ?? "" },
+        deepseekOptions,
+        usageTracker,
+      );
 
   return { primaryClassifier, fallbackClassifier };
 }

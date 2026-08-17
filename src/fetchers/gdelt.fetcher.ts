@@ -26,11 +26,10 @@ export class GdeltFetcher implements Fetcher {
   async fetch(_config: FetcherConfig): Promise<RawNewsItem[]> {
     const url = getGdeltUrl();
     const startTime = Date.now();
-
+    // TODO: co robi AbortController??
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
-
       const response = await fetch(url, {
         signal: controller.signal,
         headers: {
@@ -39,7 +38,7 @@ export class GdeltFetcher implements Fetcher {
           Accept: "application/json",
         },
       });
-      clearTimeout(timeout);
+
 
       const durationMs = Date.now() - startTime;
 
@@ -117,6 +116,9 @@ export class GdeltFetcher implements Fetcher {
         });
       }
       return [];
+    }
+    finally {
+      clearTimeout(timeout);
     }
   }
 }

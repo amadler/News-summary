@@ -26,12 +26,12 @@ const envSchema = z.object({
   // Konfiguracja
   TIMEZONE: z.string().default("Europe/Warsaw"),
   CRON_SCHEDULE: z.string().default("0 7 * * 1-5"),
-  MAX_LLM_NEWS: z.coerce.number().int().positive().default(30),
-  MAX_BRIEF_ROWS: z.coerce.number().int().positive().default(10),
+  MAX_LLM_NEWS: z.coerce.number().int().positive().default(3), //30
+  MAX_BRIEF_ROWS: z.coerce.number().int().positive().default(1), //10
   SQLITE_PATH: z.string().default("./data/radar.sqlite"),
 
   // Źródła — zapytania
-  GDELT_MAX_RESULTS: z.coerce.number().int().positive().default(250),
+  GDELT_MAX_RESULTS: z.coerce.number().int().positive().default(5), //250
   GDELT_QUERY: z.string().default(
     "Trump tariff China OR Trump Fed rate OR Elon Musk Tesla OR oil Middle East OR Trump China trade",
   ),
