@@ -25,7 +25,8 @@ export class SchemaSheetsOutputStep implements PipelineStep {
       return;
     }
 
-    const tabName = this.schema.output.sheetTabName ?? this.schema.name;
+    const output = this.schema.output!;
+    const tabName = output.sheetTabName ?? this.schema.name;
 
     // Ensure the sheet tab exists
     const ok = await ensureSheetTab(ctx.sheets, ctx.spreadsheetId, tabName);
@@ -35,8 +36,9 @@ export class SchemaSheetsOutputStep implements PipelineStep {
       return;
     }
 
-    // Get the data to write (use transformed data if available, otherwise classifications)
-    const data = state.signals.length > 0 ? state.signals : state.classifications;
+    // Get the data to write from schemaData
+    const sd = state.schemaData as any;
+    const data = sd?.signals?.length > 0 ? sd.signals : sd?.classifications ?? [];
 
     if (data.length === 0) {
       ctx.logger.info("SheetsOutput", "No data to write");
@@ -44,8 +46,8 @@ export class SchemaSheetsOutputStep implements PipelineStep {
     }
 
     // Build rows: header + data
-    const header = this.schema.output.sheetsColumns;
-    const rows = data.map((item: any) => this.schema.output.mapToRow(item));
+    const header = output.sheetsColumns;
+    const rows = data.map((item: any) => output.mapToRow(item));
 
     // Write to sheets
     const sheets = ctx.sheets;

@@ -41,8 +41,8 @@ export interface SchemaDefinition<
 
   // ── Phase 3: LLM Extraction ─────────────────────────────────
   llm: {
-    /** System prompt for the LLM. */
-    systemPrompt: string;
+    /** System prompt for the LLM (optional — autoSchema generuje z .describe()). */
+    systemPrompt?: string;
     /** Zod schema for the LLM's JSON output. */
     outputSchema: z.ZodType<TLLMOutput>;
     /**
@@ -60,8 +60,8 @@ export interface SchemaDefinition<
    */
   transform?: (data: TLLMOutput, original: RawNewsItem) => TTransformed;
 
-  // ── Phase 4: Storage ────────────────────────────────────────
-  storage: {
+  // ── Phase 4: Storage (optional — autoSchema generuje z Zod) ─
+  storage?: {
     /** SQL to create the storage table(s). */
     createTableSQL: string;
     /** Map a transformed item to a row for insertion. */
@@ -72,8 +72,8 @@ export interface SchemaDefinition<
     createIndexesSQL?: string;
   };
 
-  // ── Phase 5: Output ─────────────────────────────────────────
-  output: {
+  // ── Phase 5: Output (optional — autoSchema generuje z Zod) ──
+  output?: {
     /** Column headers for the Google Sheets output. */
     sheetsColumns: string[];
     /** Map a transformed item to a row of values for sheets. */

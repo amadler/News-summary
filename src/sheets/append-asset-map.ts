@@ -1,5 +1,5 @@
 import type { sheets_v4 } from "googleapis";
-import type { RadarSignal } from "../data/models.js";
+import type { RadarSignal } from "../../schemas/morning-radar/models.js";
 import { SHEET_TAB_ASSET_MAP, isSheetTabEmpty } from "./google-sheets.client.js";
 import type { AppendResult } from "./append-events.js";
 

@@ -25,15 +25,14 @@ export class TransformStep implements PipelineStep {
 
     ctx.logger.info("Transform", "Applying schema transform to LLM outputs");
 
-    const transformed = state.classifications.map((classification, index) => {
+    const classifications = (state.schemaData as any)?.classifications ?? [];
+    const transformed = classifications.map((classification: any, index: number) => {
       const originalNews = state.scoredNews[index];
       return this.schema.transform!(classification, originalNews);
     });
 
-    // Store transformed data in state for downstream steps
-    // We use the classifications field, which now holds the transformed data
-    // The downstream steps (SaveResults, SheetsOutput) expect transformed data
-    state.signals = transformed as any;
+    // Store transformed data in schemaData for downstream steps
+    state.schemaData = { ...(state.schemaData as any), signals: transformed };
 
     ctx.logger.info("Transform", `Transformed ${transformed.length} items`);
 

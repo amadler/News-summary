@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { impactRules } from "../../src/data/impact-rules.js";
-import type { ImpactRule, Actor, Theme } from "../../src/data/models.js";
+import { impactRules } from "../../schemas/morning-radar/impact-rules.js";
+import type { ImpactRule, Actor, Theme } from "../../schemas/morning-radar/models.js";
 
 describe("impactRules", () => {
   it("should have at least one rule", () => {

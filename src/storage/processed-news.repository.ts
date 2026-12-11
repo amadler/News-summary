@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
-import type { RawNewsItem, RadarSignal, ProcessingStatus } from "../data/models.js";
+import type { RawNewsItem, ProcessingStatus } from "../data/models.js";
+import type { RadarSignal } from "../../schemas/morning-radar/models.js";
 
 /**
  * Repository for processed news items and radar signals.

@@ -41,7 +41,7 @@ async function validateSchema(schemaName: string): Promise<void> {
   console.log(`   Keywords: ${schema.keywords?.length ?? 0}`);
   console.log(`   Scorer: ${schema.scorer ? "yes" : "no"}`);
   console.log(`   Transform: ${schema.transform ? "yes" : "no"}`);
-  console.log(`   Sheets columns: ${schema.output.sheetsColumns.length}`);
+  console.log(`   Sheets columns: ${schema.output?.sheetsColumns.length ?? 0}`);
 }
 
 function startCron(): void {

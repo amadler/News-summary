@@ -1,55 +1,14 @@
 import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
-import type { SchemaDefinition } from "../src/core/schema.types.js";
-import type { RawNewsItem } from "../src/data/models.js";
-import { GdeltFetcher } from "../src/fetchers/gdelt.fetcher.js";
-import { GoogleNewsRssFetcher } from "../src/fetchers/google-news-rss.fetcher.js";
-import { mapEventToAssets } from "../src/mapping/map-event-to-assets.js";
-import { impactRules } from "../src/data/impact-rules.js";
-import { env } from "../src/config/env.js";
+import type { SchemaDefinition } from "../../src/core/schema.types.js";
+import type { RawNewsItem } from "../../src/data/models.js";
+import { GoogleNewsRssFetcher } from "../../src/fetchers/google-news-rss.fetcher.js";
+import { matchRules } from "./map-event-to-assets.js";
+import { impactRules } from "./impact-rules.js";
+import type { EventClassification, AssetImpact, RadarSignalData } from "./models.js";
 
-// ─────────────────────────────────────────────────────────────
-// LLM Output Schema — matches the original EventClassification
-// ─────────────────────────────────────────────────────────────
+// ── LLM Output Schema ─────────────────────────────────────
 
-const ActorSchema = z.enum([
-  "Trump",
-  "Musk",
-  "Xi",
-  "Putin",
-  "Unknown",
-]);
-
-const ThemeSchema = z.enum([
-  "tariffs_china",
-  "china_trade",
-  "fed_rates_usd",
-  "oil_middle_east",
-  "crypto",
-  "tesla_ev",
-  "dogecoin",
-  "ai_openai_xai",
-  "taiwan_semiconductors",
-  "sanctions_energy",
-  "noise",
-  "unknown",
-]);
-
-const EventActionSchema = z.enum([
-  "escalation",
-  "deescalation",
-  "confirmation",
-  "denial",
-  "threat",
-  "formal_action",
-  "rumor",
-  "commentary",
-  "noise",
-]);
-
-/**
- * The raw LLM output schema for morning-radar classification.
- */
 const MorningRadarLLMOutputSchema = z.object({
   actor: z.string().min(1),
   theme: z.string().min(1),
@@ -66,23 +25,7 @@ const MorningRadarLLMOutputSchema = z.object({
 
 type MorningRadarLLMOutput = z.infer<typeof MorningRadarLLMOutputSchema>;
 
-// ─────────────────────────────────────────────────────────────
-// Transformed type — the final RadarSignal
-// ─────────────────────────────────────────────────────────────
-
-interface RadarSignalData {
-  id: string;
-  rawNewsId: string;
-  classificationJson: string;
-  impactsJson: string;
-  ruleMatchType: string;
-  matchedRuleId: string | null;
-  createdAt: string;
-}
-
-// ─────────────────────────────────────────────────────────────
-// Schema Definition
-// ─────────────────────────────────────────────────────────────
+// ── Schema Definition ─────────────────────────────────────
 
 const morningRadarSchema: SchemaDefinition<MorningRadarLLMOutput, RadarSignalData> = {
   name: "morning-radar",
@@ -90,7 +33,6 @@ const morningRadarSchema: SchemaDefinition<MorningRadarLLMOutput, RadarSignalDat
 
   // ── Phase 1: Fetch ──────────────────────────────────────
   fetchers: [
-    // new GdeltFetcher(), commented due 20s timeouts and error 
     new GoogleNewsRssFetcher(),
   ],
 
@@ -106,21 +48,16 @@ const morningRadarSchema: SchemaDefinition<MorningRadarLLMOutput, RadarSignalDat
     let score = 0;
     const text = `${item.title} ${item.snippet ?? ""}`.toLowerCase();
 
-    // Actor mentions
     if (text.includes("trump")) score += 10;
     if (text.includes("musk")) score += 8;
     if (text.includes("xi")) score += 6;
     if (text.includes("putin")) score += 6;
-
-    // Theme keywords
     if (text.includes("tariff")) score += 5;
     if (text.includes("china")) score += 3;
     if (text.includes("fed")) score += 5;
     if (text.includes("oil")) score += 4;
     if (text.includes("crypto")) score += 4;
     if (text.includes("tesla")) score += 3;
-
-    // Source quality bonus
     if (item.source === "gdelt") score += 2;
     if (item.source === "google_news_rss") score += 1;
 
@@ -129,13 +66,6 @@ const morningRadarSchema: SchemaDefinition<MorningRadarLLMOutput, RadarSignalDat
 
   // ── Phase 3: LLM Extraction ─────────────────────────────
   llm: {
-    systemPrompt:
-      "You are a news classifier for a market radar system. " +
-      "Always respond with valid JSON. " +
-      "Do NOT give investment advice. " +
-      "Be conservative — if unsure, use 'Unknown' / 'unknown' / 'noise'. " +
-      "Only mark isMarketRelevant=true if the event is clearly material.",
-
     outputSchema: MorningRadarLLMOutputSchema,
 
     buildUserPrompt: (news: RawNewsItem): string => {
@@ -146,13 +76,13 @@ Return a JSON object with these fields:
 - "theme": one of "tariffs_china", "china_trade", "fed_rates_usd", "oil_middle_east", "crypto", "tesla_ev", "dogecoin", "ai_openai_xai", "taiwan_semiconductors", "sanctions_energy", "noise", "unknown"
 - "action": one of "escalation", "deescalation", "confirmation", "denial", "threat", "formal_action", "rumor", "commentary", "noise"
 - "summary": a one-sentence summary of the event (max 200 chars)
-- "eventStrength": integer 1-5 (how significant is this event)
-- "novelty": integer 1-5 (how surprising or new is this)
-- "concreteness": integer 1-5 (how concrete vs vague is the information)
-- "sourceQuality": integer 1-5 (how credible is the source)
-- "isScheduled": boolean (true if this is a scheduled/expected event)
-- "isMarketRelevant": boolean (true if this could plausibly move markets)
-- "reason": a short explanation of your classification (max 150 chars)
+- "eventStrength": integer 1-5
+- "novelty": integer 1-5
+- "concreteness": integer 1-5
+- "sourceQuality": integer 1-5
+- "isScheduled": boolean
+- "isMarketRelevant": boolean
+- "reason": short explanation (max 150 chars)
 
 News title: ${news.title}
 News snippet: ${news.snippet ?? "(no snippet)"}
@@ -161,10 +91,9 @@ Published: ${news.publishedAt}`;
     },
   },
 
-  // ── Phase 3b: Transform — map to RadarSignal with asset impacts ──
+  // ── Phase 3b: Transform — używa generycznego matchRules ──
   transform: (data: MorningRadarLLMOutput, original: RawNewsItem): RadarSignalData => {
-    // Coerce numeric fields
-    const classification = {
+    const classification: EventClassification = {
       newsId: original.id,
       actor: data.actor as any,
       theme: data.theme as any,
@@ -179,20 +108,37 @@ Published: ${news.publishedAt}`;
       reason: data.reason,
     };
 
-    const mapping = mapEventToAssets(classification, impactRules);
+    // Używa generycznego matchRules zamiast starego mapEventToAssets
+    const { results: impacts, matchType, matchedRuleId } = matchRules(
+      classification,
+      impactRules,
+      // Exact matcher: actor + theme + action
+      (input: EventClassification, rule: typeof impactRules[number]) =>
+        rule.actor === input.actor &&
+        rule.theme === input.theme &&
+        (rule.action === undefined || rule.action === input.action) &&
+        (rule.minStrength === undefined || input.eventStrength >= rule.minStrength),
+      // Extractor: zwraca impacts z reguły
+      (rule: typeof impactRules[number]) => rule.impacts,
+      // Fallback matcher: tylko actor + theme (bez akcji)
+      (input: EventClassification, rule: typeof impactRules[number]) =>
+        rule.actor === input.actor &&
+        rule.theme === input.theme &&
+        (rule.minStrength === undefined || input.eventStrength >= rule.minStrength),
+    );
 
     return {
       id: uuidv4(),
       rawNewsId: original.id,
       classificationJson: JSON.stringify(classification),
-      impactsJson: JSON.stringify(mapping.impacts),
-      ruleMatchType: mapping.matchType,
-      matchedRuleId: mapping.matchedRuleId ?? null,
+      impactsJson: JSON.stringify(impacts),
+      ruleMatchType: matchType,
+      matchedRuleId: matchedRuleId ?? null,
       createdAt: new Date().toISOString(),
     };
   },
 
-  // ── Phase 4: Storage ────────────────────────────────────
+  // ── Phase 4 + 5: Storage + Output — ręczne (transform zmienia kształt) ──
   storage: {
     createTableSQL: `
       CREATE TABLE IF NOT EXISTS radar_signals (
@@ -224,23 +170,12 @@ Published: ${news.publishedAt}`;
     }),
   },
 
-  // ── Phase 5: Output ─────────────────────────────────────
   output: {
     sheetTabName: "Events",
     sheetsColumns: [
-      "Date",
-      "Actor",
-      "Theme",
-      "Action",
-      "Summary",
-      "Strength",
-      "Novelty",
-      "Concreteness",
-      "Source Quality",
-      "Scheduled",
-      "Market Relevant",
-      "Reason",
-      "Source URL",
+      "Date", "Actor", "Theme", "Action", "Summary",
+      "Strength", "Novelty", "Concreteness", "Source Quality",
+      "Scheduled", "Market Relevant", "Reason", "Source URL",
     ],
     mapToRow: (item: RadarSignalData): (string | number | boolean)[] => {
       const classification = JSON.parse(item.classificationJson);
@@ -257,7 +192,7 @@ Published: ${news.publishedAt}`;
         classification.isScheduled ? "Yes" : "No",
         classification.isMarketRelevant ? "Yes" : "No",
         classification.reason,
-        "", // source URL — not available in transformed data
+        "",
       ];
     },
   },

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import type { EventClassification, RawNewsItem } from "../data/models.js";
-import { EventClassificationSchema } from "../data/models.js";
+import type { RawNewsItem } from "../data/models.js";
+import type { EventClassification } from "../../schemas/morning-radar/models.js";
+import { EventClassificationSchema } from "../../schemas/morning-radar/models.js";
 
 /**
  * Build the classification prompt for an LLM.

@@ -23,7 +23,7 @@ export const SchemaDefinitionSchema = z.object({
 
   // LLM config
   llm: z.object({
-    systemPrompt: z.string().min(1, "LLM system prompt is required"),
+    systemPrompt: z.string().min(1).optional(),
     outputSchema: z.any().refine(
       (val) => val !== undefined && val !== null,
       "LLM outputSchema is required",
@@ -34,20 +34,20 @@ export const SchemaDefinitionSchema = z.object({
   // Transform (optional)
   transform: z.function().optional(),
 
-  // Storage config
+  // Storage config (optional — autoSchema generuje z Zod)
   storage: z.object({
     createTableSQL: z.string().min(1, "Storage createTableSQL is required"),
     mapToRow: z.function(),
     insertSQL: z.string().min(1, "Storage insertSQL is required"),
     createIndexesSQL: z.string().optional(),
-  }),
+  }).optional(),
 
-  // Output config
+  // Output config (optional — autoSchema generuje z Zod)
   output: z.object({
     sheetsColumns: z.array(z.string()).min(1, "At least one sheets column is required"),
     mapToRow: z.function(),
     sheetTabName: z.string().optional(),
-  }),
+  }).optional(),
 });
 
 export type ValidatedSchemaDefinition = z.infer<typeof SchemaDefinitionSchema>;

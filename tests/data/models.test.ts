@@ -1,10 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { RawNewsItemSchema, ProcessingStatusSchema } from "../../src/data/models.js";
 import {
-  RawNewsItemSchema,
   EventClassificationSchema,
   AssetImpactSchema,
   ImpactRuleSchema,
-  RadarSignalSchema,
   ActorSchema,
   ThemeSchema,
   EventActionSchema,
@@ -12,9 +11,9 @@ import {
   ExpectedDirectionSchema,
   HorizonSchema,
   RuleMatchTypeSchema,
-  ProcessingStatusSchema,
   MorningBriefRowSchema,
-} from "../../src/data/models.js";
+  RadarSignalSchema,
+} from "../../schemas/morning-radar/models.js";
 
 describe("ActorSchema", () => {
   it("should accept valid actors", () => {

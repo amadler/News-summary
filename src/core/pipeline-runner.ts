@@ -8,6 +8,7 @@ import { PipelineLogger } from "../usage/pipeline-logger.js";
 import { UsageTracker } from "../usage/tracker.js";
 import { env } from "../config/env.js";
 import { buildSteps } from "./build-steps.js";
+import { autoSchema } from "./auto-schema.js";
 
 /**
  * Result of bootstrapping infrastructure for a schema run.
@@ -37,6 +38,22 @@ export async function runSchemaPipeline(
   schema: SchemaDefinition,
 ): Promise<void> {
   const logger = new PipelineLogger(deps.db);
+  //TODO: Rozważyć czy nie wymuszać schemy w template
+  // ── Auto-fallback dla storage/output/prompt ────────────
+  // Jeśli schema nie ma storage/output, generujemy z Zod
+  if (schema.llm.outputSchema && typeof schema.llm.outputSchema === "object" && "shape" in schema.llm.outputSchema) {
+    const auto = autoSchema(schema.name.replace(/-/g, "_"), schema.llm.outputSchema as any);
+    if (!schema.storage) {
+      (schema as any).storage = auto.storage;
+    }
+    if (!schema.output) {
+      (schema as any).output = auto.output;
+    }
+    if (!schema.llm.systemPrompt) {
+      (schema as any).llm.systemPrompt = auto.systemPrompt;
+    }
+  }
+
   const steps = buildSteps(schema);
 
   const ctx: PipelineContext = {
@@ -54,8 +71,6 @@ export async function runSchemaPipeline(
   const state: PipelineState = {
     allNews: [],
     scoredNews: [],
-    classifications: [],
-    signals: [],
   };
 
   logger.info("Pipeline", `Starting schema pipeline: ${schema.name} (${schema.description})`);

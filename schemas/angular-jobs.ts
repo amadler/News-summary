@@ -203,8 +203,8 @@ Published: ${news.publishedAt}`;
   }),
 
   // ── Phase 4 + 5: Storage + Output — auto-generowane ────
-  storage: auto.storage,
-  output: auto.output,
+  storage: auto.storage as any,
+  output: auto.output as any,
 };
 
 export default angularJobsSchema;

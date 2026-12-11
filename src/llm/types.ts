@@ -1,4 +1,5 @@
-import type { EventClassification, RawNewsItem } from "../data/models.js";
+import type { RawNewsItem } from "../data/models.js";
+import type { EventClassification } from "../../schemas/morning-radar/models.js";
 
 /**
  * LLM provider identifier.

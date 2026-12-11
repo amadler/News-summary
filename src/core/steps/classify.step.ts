@@ -22,7 +22,7 @@ export class SchemaClassifyStep implements PipelineStep {
     ctx.logger.info("Classify", `LLM extraction using schema: ${this.schema.name}`);
 
     const executor = new LlmExecutor(ctx.llmConfig, {
-      systemPrompt: this.schema.llm.systemPrompt,
+      systemPrompt: this.schema.llm.systemPrompt ?? "Extract structured data from the following input.",
       outputSchema: this.schema.llm.outputSchema,
       buildUserPrompt: this.schema.llm.buildUserPrompt,
       usageTracker: ctx.usageTracker,
@@ -44,8 +44,8 @@ export class SchemaClassifyStep implements PipelineStep {
       }
     }
 
-    // Store classifications in state
-    state.classifications = results as any;
+    // Store classifications in schemaData
+    state.schemaData = { classifications: results };
 
     ctx.logger.info(
       "Classify",

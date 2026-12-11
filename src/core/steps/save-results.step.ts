@@ -24,8 +24,9 @@ export class SaveResultsStep implements PipelineStep {
     // Ensure the storage table exists
     this.ensureTable(ctx.db);
 
-    // Get the data to save (use transformed data if available, otherwise classifications)
-    const data = state.signals.length > 0 ? state.signals : state.classifications;
+    // Get the data to save from schemaData
+    const sd = state.schemaData as any;
+    const data = sd?.signals?.length > 0 ? sd.signals : sd?.classifications ?? [];
 
     if (data.length === 0) {
       ctx.logger.info("SaveResults", "No data to save");
@@ -33,12 +34,13 @@ export class SaveResultsStep implements PipelineStep {
     }
 
     // Insert each item
-    const insertStmt = ctx.db.prepare(this.schema.storage.insertSQL);
+    const storage = this.schema.storage!;
+    const insertStmt = ctx.db.prepare(storage.insertSQL);
 
     const insertMany = ctx.db.transaction((items: any[]) => {
       let count = 0;
       for (const item of items) {
-        const row = this.schema.storage.mapToRow(item);
+        const row = storage.mapToRow(item);
         try {
           insertStmt.run(row);
           count++;
@@ -60,10 +62,11 @@ export class SaveResultsStep implements PipelineStep {
    * Ensure the storage table exists.
    */
   private ensureTable(db: Database.Database): void {
-    db.exec(this.schema.storage.createTableSQL);
+    const storage = this.schema.storage!;
+    db.exec(storage.createTableSQL);
 
-    if (this.schema.storage.createIndexesSQL) {
-      db.exec(this.schema.storage.createIndexesSQL);
+    if (storage.createIndexesSQL) {
+      db.exec(storage.createIndexesSQL);
     }
   }
 }

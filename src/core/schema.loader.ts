@@ -18,10 +18,28 @@ export function discoverSchemas(): string[] {
     return [];
   }
 
+  const names = new Set<string>();
+
+  // Single files: schemas/foo.ts
   const files = fs.readdirSync(SCHEMAS_DIR);
-  return files
-    .filter((f) => f.endsWith(".ts") && !f.startsWith("_"))
-    .map((f) => f.replace(/\.ts$/, ""));
+  for (const f of files) {
+    if (f.endsWith(".ts") && !f.startsWith("_")) {
+      names.add(f.replace(/\.ts$/, ""));
+    }
+  }
+
+  // Directories: schemas/foo/index.ts
+  for (const entry of files) {
+    const dirPath = path.join(SCHEMAS_DIR, entry);
+    if (fs.statSync(dirPath).isDirectory()) {
+      const indexPath = path.join(dirPath, "index.ts");
+      if (fs.existsSync(indexPath)) {
+        names.add(entry);
+      }
+    }
+  }
+
+  return [...names];
 }
 
 /**
@@ -37,7 +55,11 @@ export function discoverSchemas(): string[] {
 export async function loadSchema(
   schemaName: string,
 ): Promise<SchemaDefinition> {
-  const schemaPath = path.resolve(SCHEMAS_DIR, `${schemaName}.ts`);
+  // Try schemas/<name>.ts first, then schemas/<name>/index.ts
+  let schemaPath = path.resolve(SCHEMAS_DIR, `${schemaName}.ts`);
+  if (!fs.existsSync(schemaPath)) {
+    schemaPath = path.resolve(SCHEMAS_DIR, schemaName, "index.ts");
+  }
 
   if (!fs.existsSync(schemaPath)) {
     const available = discoverSchemas();
@@ -47,7 +69,7 @@ export async function loadSchema(
         : " No schemas found in schemas/ directory.";
 
     throw new Error(
-      `Schema "${schemaName}" not found at ${schemaPath}.${hint}`,
+      `Schema "${schemaName}" not found.${hint}`,
     );
   }
 
