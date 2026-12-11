@@ -13,7 +13,6 @@ async function runSchema(schemaName: string): Promise<void> {
     `✅ Schema "${schema.name}" loaded: ${schema.description}`,
   );
 
-
   const deps = await bootstrap();
 
   try {
