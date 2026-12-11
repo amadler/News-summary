@@ -5,23 +5,24 @@ import type { RawNewsItem } from "../src/data/models.js";
 import { JustJoinApiFetcher } from "../src/fetchers/justjoin-api.fetcher.js";
 import { NoFluffJobsApiFetcher } from "../src/fetchers/nofluff-api.fetcher.js";
 import { PracujPlApiFetcher } from "../src/fetchers/pracuj-pl.fetcher.js";
+import { autoSchema } from "../src/core/auto-schema.js";
 
 // ─────────────────────────────────────────────────────────────
 // LLM Output Schema
 // ─────────────────────────────────────────────────────────────
 
 const AngularJobsOutputSchema = z.object({
-  title: z.string().min(1),
-  company: z.string().min(1),
-  salaryMin: z.union([z.number(), z.string()]),
-  salaryMax: z.union([z.number(), z.string()]),
-  location: z.string().min(1),
-  remote: z.boolean(),
-  technologies: z.array(z.string()),
-  experienceLevel: z.enum(["junior", "mid", "senior", "lead"]),
-  industry: z.string().min(1),
-  contractType: z.string().min(1),
-  myScore: z.number().int().min(1).max(10),
+  title: z.string().min(1).describe("Job title"),
+  company: z.string().min(1).describe("Company name"),
+  salaryMin: z.union([z.number(), z.string()]).describe("Minimum salary"),
+  salaryMax: z.union([z.number(), z.string()]).describe("Maximum salary"),
+  location: z.string().min(1).describe("Job location"),
+  remote: z.boolean().describe("Is fully remote"),
+  technologies: z.array(z.string()).describe("Required technologies"),
+  experienceLevel: z.enum(["junior", "mid", "senior", "lead"]).describe("Experience level"),
+  industry: z.string().min(1).describe("Company industry"),
+  contractType: z.string().min(1).describe("Contract type"),
+  myScore: z.number().int().min(1).max(10).describe("Match score 1-10"),
 });
 
 type AngularJobsLLMOutput = z.infer<typeof AngularJobsOutputSchema>;
@@ -45,6 +46,10 @@ interface AngularJobsTransformed {
   myScore: number;
   createdAt: string;
 }
+
+// ── Auto-generate storage + output ─────────────────────────
+
+const auto = autoSchema("angular_jobs", AngularJobsOutputSchema);
 
 // ─────────────────────────────────────────────────────────────
 // Schema Definition
@@ -151,15 +156,8 @@ const angularJobsSchema: SchemaDefinition<
 
   // ── Phase 3: LLM Extraction ─────────────────────────────
   llm: {
-    systemPrompt:
-      "You are a job listing analyzer for a senior frontend developer job search system. " +
-      "Extract structured data from each job listing. " +
-      "Always respond with valid JSON. " +
-      "Be precise about salary ranges, technologies, and experience level. " +
-      "Rate myScore 1-10 based on how well the listing matches a senior Angular developer " +
-      "looking for hybrid/office work, modern tech stack, industry/eco sector, salary >= 18k PLN B2B.",
-
     outputSchema: AngularJobsOutputSchema,
+    // systemPrompt — auto-generowany z .describe() powyżej
 
     buildUserPrompt: (news: RawNewsItem): string => {
       return `Extract job listing details from the following offer.
@@ -204,86 +202,9 @@ Published: ${news.publishedAt}`;
     createdAt: new Date().toISOString(),
   }),
 
-  // ── Phase 4: Storage ────────────────────────────────────
-  storage: {
-    createTableSQL: `
-      CREATE TABLE IF NOT EXISTS angular_jobs (
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        company TEXT NOT NULL,
-        salary_min REAL,
-        salary_max REAL,
-        location TEXT,
-        remote INTEGER,
-        technologies TEXT,
-        experience_level TEXT,
-        industry TEXT,
-        contract_type TEXT,
-        my_score INTEGER,
-        created_at TEXT NOT NULL
-      );
-    `,
-    createIndexesSQL: `
-      CREATE INDEX IF NOT EXISTS idx_angular_jobs_created ON angular_jobs(created_at);
-      CREATE INDEX IF NOT EXISTS idx_angular_jobs_score ON angular_jobs(my_score);
-    `,
-    insertSQL: `
-      INSERT INTO angular_jobs (id, title, company, salary_min, salary_max, location, remote, technologies, experience_level, industry, contract_type, my_score, created_at)
-      VALUES (@id, @title, @company, @salaryMin, @salaryMax, @location, @remote, @technologies, @experienceLevel, @industry, @contractType, @myScore, @createdAt)
-    `,
-    mapToRow: (
-      item: AngularJobsTransformed
-    ): Record<string, unknown> => ({
-      id: item.id,
-      title: item.title,
-      company: item.company,
-      salaryMin: item.salaryMin,
-      salaryMax: item.salaryMax,
-      location: item.location,
-      remote: item.remote ? 1 : 0,
-      technologies: JSON.stringify(item.technologies),
-      experienceLevel: item.experienceLevel,
-      industry: item.industry,
-      contractType: item.contractType,
-      myScore: item.myScore,
-      createdAt: item.createdAt,
-    }),
-  },
-
-  // ── Phase 5: Output ─────────────────────────────────────
-  output: {
-    sheetTabName: "Angular Jobs",
-    sheetsColumns: [
-      "Date",
-      "Title",
-      "Company",
-      "Salary Min",
-      "Salary Max",
-      "Location",
-      "Remote",
-      "Tech Stack",
-      "Experience Level",
-      "Industry",
-      "Contract Type",
-      "My Score",
-    ],
-    mapToRow: (
-      item: AngularJobsTransformed
-    ): (string | number | boolean)[] => [
-      item.createdAt,
-      item.title,
-      item.company,
-      item.salaryMin,
-      item.salaryMax,
-      item.location,
-      item.remote ? "Hybrid/Office" : "Remote",
-      item.technologies.join(", "),
-      item.experienceLevel,
-      item.industry,
-      item.contractType,
-      item.myScore,
-    ],
-  },
+  // ── Phase 4 + 5: Storage + Output — auto-generowane ────
+  storage: auto.storage,
+  output: auto.output,
 };
 
 export default angularJobsSchema;

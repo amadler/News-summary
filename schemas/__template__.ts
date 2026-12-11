@@ -2,6 +2,7 @@ import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
 import type { SchemaDefinition } from "../src/core/schema.types.js";
 import type { RawNewsItem } from "../src/data/models.js";
+import { autoSchema } from "../src/core/auto-schema.js";
 
 // ============================================================================
 // TODO: Import fetchers as needed
@@ -13,6 +14,7 @@ import type { RawNewsItem } from "../src/data/models.js";
 // LLM Output Schema — Zod schema for the LLM's JSON response
 // ============================================================================
 // TODO: Define each field the LLM should extract.
+// Użyj .describe("...") — z tego autoSchema wygeneruje prompt, SQL i sheets.
 // Guidelines:
 // - Use z.enum([...]) for fixed sets of values
 // - Use z.union([z.number(), z.string()]) for numeric fields LLMs may return as strings
@@ -20,24 +22,24 @@ import type { RawNewsItem } from "../src/data/models.js";
 // - Use z.array(z.string()) for list fields
 
 const OutputSchema = z.object({
-  // TODO: Add fields
-  // example: title: z.string().min(1),
-  // example: company: z.string().min(1),
-  // example: salary: z.union([z.number(), z.string()]),
-  // example: isRemote: z.boolean(),
-  // example: skills: z.array(z.string()),
+  // TODO: Add fields with .describe() — np:
+  // title: z.string().min(1).describe("Job title"),
+  // company: z.string().min(1).describe("Company name"),
+  // salary: z.union([z.number(), z.string()]).describe("Salary in PLN"),
+  // isRemote: z.boolean().describe("Is fully remote"),
+  // skills: z.array(z.string()).describe("Required skills"),
 });
 
 type LLMOutput = z.infer<typeof OutputSchema>;
 
 // ============================================================================
-// Transformed type (optional — remove if using passthrough)
+// Auto-generate storage + output + prompt z Zod schema
 // ============================================================================
-// TODO: If post-LLM transformation is needed, define the output interface here.
-// interface TransformedData {
-//   id: string;
-//   // ... fields
-// }
+// Jak dodasz pola do OutputSchema z .describe(), autoSchema wygeneruje:
+// - CREATE TABLE / INSERT / mapToRow
+// - sheetsColumns / sheetsMapToRow
+// - systemPrompt
+// const auto = autoSchema("TODO_table_name", OutputSchema);
 
 // ============================================================================
 // Schema Definition
@@ -80,16 +82,12 @@ const schema: SchemaDefinition<LLMOutput> = {
   // Phase 3: LLM Extraction
   // -------------------------------------------------------------------------
   llm: {
-    systemPrompt:
-      "TODO: Write the system prompt. " +
-      "Be specific about the format, tone, and constraints. " +
-      "Always respond with valid JSON.",
-
+    // systemPrompt — auto-generowany z .describe() pól w OutputSchema
     outputSchema: OutputSchema,
 
     // Optional: customize the user prompt for each news item
     // buildUserPrompt: (news: RawNewsItem): string => {
-    //   return `Classify the following news item...\n\nTitle: ${news.title}\nSnippet: ${news.snippet ?? ""}\nSource: ${news.source}`;
+    //   return `Classify the following...\n\nTitle: ${news.title}\nSnippet: ${news.snippet ?? ""}\nSource: ${news.source}`;
     // },
   },
 
@@ -104,50 +102,15 @@ const schema: SchemaDefinition<LLMOutput> = {
   // },
 
   // -------------------------------------------------------------------------
-  // Phase 4: Storage — SQLite
+  // Phase 4 + 5: Storage + Output — auto-generowane z OutputSchema
   // -------------------------------------------------------------------------
-  storage: {
-    createTableSQL: `
-      CREATE TABLE IF NOT EXISTS TODO_table_name (
-        id TEXT PRIMARY KEY,
-        -- TODO: Add columns matching your data
-        created_at TEXT NOT NULL
-      );
-    `,
-    // createIndexesSQL: `
-    //   CREATE INDEX IF NOT EXISTS idx_TABLE_created ON TODO_table_name(created_at);
-    // `,
-    insertSQL: `
-      INSERT INTO TODO_table_name (id, /* TODO: columns */, created_at)
-      VALUES (@id, /* TODO: values */, @createdAt)
-    `,
-    mapToRow: (item: LLMOutput): Record<string, unknown> => ({
-      id: uuidv4(),
-      // TODO: map item fields to row columns
-      createdAt: new Date().toISOString(),
-    }),
-  },
-
-  // -------------------------------------------------------------------------
-  // Phase 5: Output — Google Sheets
-  // -------------------------------------------------------------------------
-  output: {
-    sheetTabName: "TODO", // optional, defaults to schema name
-    sheetsColumns: [
-      // TODO: Add column headers
-      // "Date",
-      // "Field1",
-      // "Field2",
-    ],
-    mapToRow: (item: LLMOutput): (string | number | boolean)[] => {
-      return [
-        // TODO: map item fields to row values
-        // new Date().toISOString(),
-        // item.field1,
-        // item.field2,
-      ];
-    },
-  },
+  // Odkomentuj jak zdefiniujesz pola w OutputSchema:
+  // storage: auto.storage,
+  // output: auto.output,
+  //
+  // Możesz nadpisać pojedyncze pola:
+  // storage: { ...auto.storage, createIndexesSQL: "CREATE INDEX ..." },
+  // output: { ...auto.output, sheetTabName: "My Tab" },
 };
 
 export default schema;
