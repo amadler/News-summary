@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate": "tsx src/index.ts --validate",
-    "list-schemas": "tsx src/index.ts --list"
+    "list-schemas": "tsx src/index.ts --list",
+    "prepare": "husky"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -30,6 +31,7 @@
     "@types/node": "^22.13.4",
     "@types/node-cron": "^3.0.11",
     "@types/uuid": "^10.0.0",
+    "husky": "^9.1.7",
     "tsx": "^4.23.1",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"

@@ -15,6 +15,7 @@
 - **Web Scraper Module** — (DEPRECATED) Zastąpiony przez HttpFetcherEngine + mappers. Portale mają JSON API, Playwright niepotrzebny.
 
 ## Done (ostatnie 7 dni)
+- [x] **Integracja coding-agent-workflow** — skopiowanie i adaptacja 8 skilli, hooków husky (pre-commit/pre-push), aktualizacja AGENTS.md, instalacja husky — gałąź: `feature/integrate-workflow` — 2026-12-11
 - [x] **Refactor: dokończenie konsolidacji pipeline** — odkomentowanie SheetsOutput w build-steps.ts, usunięcie martwego save-signals.step.ts, typecheck + testy OK — gałąź: `refactor` — 2026-12-11
 - [x] **Skill: create-schema** — utworzenie `.roo/skills/create-schema/SKILL.md` + `schemas/__template__.ts` — skill dla agenta do generowania nowych schematów przez konwersację — 2026-07-20
 - [x] **Merge do mastera** — `feature/schema-agnostic-pipeline` + `feature/ollama-local-llm` — 2026-07-20

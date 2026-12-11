@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- **Integracja coding-agent-workflow** — skopiowano i zaadaptowano 8 skilli (plan-grooming, close-backlog-item, implement-backlog-item, code-review, working-with-git-repositories, updating-backlog, audit-project-backlog, e2e-writing) do `.roo/skills/`, dodano hooki husky (`.husky/pre-commit`, `.husky/pre-push`), zaktualizowano `AGENTS.md` z sekcjami projektu, zainstalowano husky. Gałąź: `feature/integrate-workflow`.
+
 ### Fixed
 - **Refactor: dokończenie konsolidacji pipeline** — odkomentowano `SchemaSheetsOutputStep` w `build-steps.ts` (przywrócono zapis do Google Sheets), usunięto martwy `save-signals.step.ts`. Typecheck i testy OK (74/74). Gałąź: `refactor`.
 
