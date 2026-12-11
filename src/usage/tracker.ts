@@ -24,8 +24,7 @@ export interface TokenSummary {
 
 // Koszt za 1K tokenów (USD)
 const COST_PER_1K: Record<string, { input: number; output: number }> = {
-  gemini: { input: 0.1, output: 0.4 },
-  deepseek: { input: 0.27, output: 1.1 },
+  openrouter: { input: 0.27, output: 1.1 },
 };
 
 // ──────────────────────────────────────────────
@@ -134,7 +133,7 @@ export class UsageTracker {
    * Wyświetl podsumowanie na koniec pipeline'u.
    */
   printSummary(): void {
-    const services = ["gemini", "deepseek", "gdelt", "google_news_rss", "google_sheets"];
+    const services = ["openrouter", "gdelt", "google_news_rss", "google_sheets"];
 
     console.log("\n📊 Usage Summary (last 24h):");
     console.log("─".repeat(80));
