@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import type { sheets_v4 } from "googleapis";
-import type { LLMConfig, LLMClassifier } from "../llm/types.js";
+import type { LLMConfig } from "../llm/types.js";
 import type { Fetcher } from "../fetchers/types.js";
 import type { PipelineStep, PipelineContext, PipelineState } from "./pipeline.types.js";
 import type { SchemaDefinition } from "./schema.types.js";
@@ -15,8 +15,6 @@ import { buildSteps } from "./build-steps.js";
 export interface SchemaBootstrapResult {
   db: Database.Database;
   fetchers: Fetcher[];
-  primaryClassifier: LLMClassifier;
-  fallbackClassifier: LLMClassifier;
   llmConfig: LLMConfig;
   sheets: sheets_v4.Sheets | null;
   spreadsheetId: string | null;
@@ -44,8 +42,6 @@ export async function runSchemaPipeline(
   const ctx: PipelineContext = {
     db: deps.db,
     fetchers: deps.fetchers,
-    primaryClassifier: deps.primaryClassifier,
-    fallbackClassifier: deps.fallbackClassifier,
     llmConfig: deps.llmConfig,
     sheets: deps.sheets,
     spreadsheetId: deps.spreadsheetId,

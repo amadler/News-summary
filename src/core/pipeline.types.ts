@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import type { sheets_v4 } from "googleapis";
 import type { EventClassification, RawNewsItem, RadarSignal } from "../data/models.js";
 import type { Fetcher } from "../fetchers/types.js";
-import type { LLMClassifier, LLMConfig } from "../llm/types.js";
+import type { LLMConfig } from "../llm/types.js";
 import type { PipelineLogger } from "../usage/pipeline-logger.js";
 import type { UsageTracker } from "../usage/tracker.js";
 
@@ -13,8 +13,6 @@ import type { UsageTracker } from "../usage/tracker.js";
 export interface PipelineContext {
   db: Database.Database;
   fetchers: Fetcher[];
-  primaryClassifier: LLMClassifier;
-  fallbackClassifier: LLMClassifier;
   /** LLM config for generic schema-agnostic LLM executor. */
   llmConfig: LLMConfig;
   sheets: sheets_v4.Sheets | null;

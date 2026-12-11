@@ -8,15 +8,12 @@ dotenv.config();
  * Validated eagerly at startup — process exits with error if invalid.
  */
 const envSchema = z.object({
-  // LLM
-  GEMINI_API_KEY: z.string().optional(),
-  DEEPSEEK_API_KEY: z.string().optional(),
-  LLM_PRIMARY_PROVIDER: z.enum(["gemini", "deepseek"]).default("gemini"),
-  LLM_FALLBACK_PROVIDER: z.enum(["gemini", "deepseek"]).default("deepseek"),
-
-  // DeepSeek / OpenRouter
-  DEEPSEEK_BASE_URL: z.string().default("https://api.deepseek.com/v1"),
-  DEEPSEEK_MODEL: z.string().default("deepseek-chat"),
+  // LLM — OpenRouter (jedyny provider)
+  LLM_PRIMARY_PROVIDER: z.literal("openrouter").default("openrouter"),
+  LLM_FALLBACK_PROVIDER: z.literal("openrouter").default("openrouter"),
+  OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required"),
+  OPENROUTER_BASE_URL: z.string().default("https://openrouter.ai/api/v1"),
+  OPENROUTER_MODEL: z.string().default("deepseek/deepseek-v4-flash"),
 
   // Google Sheets
   GOOGLE_SHEETS_SPREADSHEET_ID: z.string().optional(),
@@ -26,12 +23,12 @@ const envSchema = z.object({
   // Konfiguracja
   TIMEZONE: z.string().default("Europe/Warsaw"),
   CRON_SCHEDULE: z.string().default("0 7 * * 1-5"),
-  MAX_LLM_NEWS: z.coerce.number().int().positive().default(3), //30
-  MAX_BRIEF_ROWS: z.coerce.number().int().positive().default(1), //10
+  MAX_LLM_NEWS: z.coerce.number().int().positive().default(5),
+  MAX_BRIEF_ROWS: z.coerce.number().int().positive().default(5),
   SQLITE_PATH: z.string().default("./data/radar.sqlite"),
 
   // Źródła — zapytania
-  GDELT_MAX_RESULTS: z.coerce.number().int().positive().default(5), //250
+  GDELT_MAX_RESULTS: z.coerce.number().int().positive().default(25),
   GDELT_QUERY: z.string().default(
     "Trump tariff China OR Trump Fed rate OR Elon Musk Tesla OR oil Middle East OR Trump China trade",
   ),
@@ -40,14 +37,13 @@ const envSchema = z.object({
     "Trump tariff China,Trump Federal Reserve,Elon Musk Tesla,Middle East oil,China trade war",
   ),
 
-  // Domain — aktorzy i tematy do filtrowania (🔵 research topic)
+  // Domain — aktorzy i tematy do filtrowania
   KEYWORD_ACTORS: z.string().default("Trump,Musk"),
   KEYWORD_THEMES: z.string().default(
     "tariffs,China,Fed,dollar,oil,Iran,crypto,Tesla,Dogecoin,OpenAI,xAI,AI",
   ),
 
-  // Algorithmic tuning (🟡)
-  GEMINI_MODEL: z.string().default("gemini-2.0-flash"),
+  // Algorithmic tuning
   SOURCE_PRIORITY: z.string().default("gdelt=10,google_news_rss=5"),
 
   // Usage tracking

@@ -3,7 +3,7 @@ import type { EventClassification, RawNewsItem } from "../data/models.js";
 /**
  * LLM provider identifier.
  */
-export type LLMProvider = "gemini" | "deepseek";
+export type LLMProvider = "openrouter";
 
 /**
  * Configuration for an LLM classifier.
