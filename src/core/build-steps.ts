@@ -1,7 +1,7 @@
 import type { SchemaDefinition } from "./schema.types.js";
-import type { PipelineStep } from "../jobs/pipeline.types.js";
-import { DeduplicateStep } from "../jobs/steps/deduplicate.step.js";
-import { SaveRawNewsStep } from "../jobs/steps/save-raw-news.step.js";
+import type { PipelineStep } from "./pipeline.types.js";
+import { DeduplicateStep } from "./steps/deduplicate.step.js";
+import { SaveRawNewsStep } from "./steps/save-raw-news.step.js";
 import { SchemaKeywordFilterStep } from "./steps/keyword-filter.step.js";
 import { SchemaScoringStep } from "./steps/scoring.step.js";
 import { SchemaClassifyStep } from "./steps/classify.step.js";
@@ -37,22 +37,22 @@ export function buildSteps(schema: SchemaDefinition): PipelineStep[] {
   steps.push(new DeduplicateStep());
   steps.push(new SaveRawNewsStep());
 
-  // // ── Phase 2: Filter & Score (optional) ───────────────────
-  // if (schema.keywords && schema.keywords.length > 0) {
-  //   steps.push(new SchemaKeywordFilterStep(schema.keywords));
-  // }
+  // ── Phase 2: Filter & Score (optional) ───────────────────
+  if (schema.keywords && schema.keywords.length > 0) {
+    steps.push(new SchemaKeywordFilterStep(schema.keywords));
+  }
 
-  // if (schema.scorer) {
-  //   steps.push(new SchemaScoringStep(schema.scorer));
-  // }
+  if (schema.scorer) {
+    steps.push(new SchemaScoringStep(schema.scorer));
+  }
 
   // // ── Phase 3: Extract ─────────────────────────────────────
-  // steps.push(new SchemaClassifyStep(schema));
-  // steps.push(new TransformStep(schema));
+  steps.push(new SchemaClassifyStep(schema));
+  steps.push(new TransformStep(schema));
 
-  // // ── Phase 4: Output ──────────────────────────────────────
-  // steps.push(new SaveResultsStep(schema));
-  // steps.push(new SchemaSheetsOutputStep(schema));
+  // ── Phase 4: Output ──────────────────────────────────────
+  steps.push(new SaveResultsStep(schema));
+  steps.push(new SchemaSheetsOutputStep(schema));
 
   return steps;
 }

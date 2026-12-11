@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import type { PipelineStep, PipelineContext, PipelineState } from "../../jobs/pipeline.types.js";
+import type { PipelineStep, PipelineContext, PipelineState } from "../pipeline.types.js";
 import type { SchemaDefinition } from "../schema.types.js";
 
 /**

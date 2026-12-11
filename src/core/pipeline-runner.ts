@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import type { sheets_v4 } from "googleapis";
 import type { LLMConfig, LLMClassifier } from "../llm/types.js";
 import type { Fetcher } from "../fetchers/types.js";
-import type { PipelineStep, PipelineContext, PipelineState } from "../jobs/pipeline.types.js";
+import type { PipelineStep, PipelineContext, PipelineState } from "./pipeline.types.js";
 import type { SchemaDefinition } from "./schema.types.js";
 import { PipelineLogger } from "../usage/pipeline-logger.js";
 import { UsageTracker } from "../usage/tracker.js";

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Refactor: dokończenie konsolidacji pipeline** — odkomentowano `SchemaSheetsOutputStep` w `build-steps.ts` (przywrócono zapis do Google Sheets), usunięto martwy `save-signals.step.ts`. Typecheck i testy OK (74/74). Gałąź: `refactor`.
+
 ### Added
 - **Skill: create-schema** — nowy skill `.roo/skills/create-schema/SKILL.md` + szablon `schemas/__template__.ts` — agent generujący kompletny plik schemy przez konwersację z użytkownikiem. Implementacja Phase 5 (Schema Agent) z ADR 0003.
 - **Template: `schemas/__template__.ts`** — szablon z `// TODO:` do wypełnienia przez agenta przy tworzeniu nowego schematu badawczego

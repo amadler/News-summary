@@ -15,6 +15,7 @@
 - **Web Scraper Module** — (DEPRECATED) Zastąpiony przez HttpFetcherEngine + mappers. Portale mają JSON API, Playwright niepotrzebny.
 
 ## Done (ostatnie 7 dni)
+- [x] **Refactor: dokończenie konsolidacji pipeline** — odkomentowanie SheetsOutput w build-steps.ts, usunięcie martwego save-signals.step.ts, typecheck + testy OK — gałąź: `refactor` — 2026-12-11
 - [x] **Skill: create-schema** — utworzenie `.roo/skills/create-schema/SKILL.md` + `schemas/__template__.ts` — skill dla agenta do generowania nowych schematów przez konwersację — 2026-07-20
 - [x] **Merge do mastera** — `feature/schema-agnostic-pipeline` + `feature/ollama-local-llm` — 2026-07-20
 - [x] Feature: Ollama local LLM — przepięcie z płatnych API (OpenRouter/Gemini) na lokalny Ollama mistral:latest — gałąź: `feature/ollama-local-llm` — 2026-07-20

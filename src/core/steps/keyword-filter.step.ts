@@ -1,4 +1,4 @@
-import type { PipelineStep, PipelineContext, PipelineState } from "../../jobs/pipeline.types.js";
+import type { PipelineStep, PipelineContext, PipelineState } from "../pipeline.types.js";
 import { filterByKeywords } from "../../filters/keyword-filter.js";
 
 /**
