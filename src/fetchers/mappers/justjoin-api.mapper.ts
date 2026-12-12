@@ -16,8 +16,8 @@ interface JustJoinOffer {
   requiredSkills: Array<{ name: string; level: number }>;
   employmentTypes?: Array<{
     type: string;
-    from: number;
-    to: number;
+    from: number | null;
+    to: number | null;
     currency: string;
   }>;
 }
@@ -26,8 +26,8 @@ interface JustJoinOffer {
  * JustJoin.it API response shape.
  */
 interface JustJoinResponse {
-  offers: JustJoinOffer[];
-  total?: number;
+  data: JustJoinOffer[];
+  meta?: Record<string, unknown>;
 }
 
 /**
@@ -35,17 +35,17 @@ interface JustJoinResponse {
  *
  * Endpoint: GET https://justjoin.it/api/candidate-api/offers
  * Pagination: offset-based (from, itemsCount)
- * Items are in `response.offers[]`.
+ * Items are in `response.data[]`.
  */
 export class JustJoinApiMapper implements ResponseMapper {
   readonly sourceName = "justjoin_api";
 
   extractItems(rawJson: unknown): unknown[] {
     const response = rawJson as JustJoinResponse;
-    if (!response || !Array.isArray(response.offers)) {
+    if (!response || !Array.isArray(response.data)) {
       return [];
     }
-    return response.offers;
+    return response.data;
   }
 
   mapToRawNewsItem(item: unknown, query: string): RawNewsItem {
@@ -85,21 +85,24 @@ export class JustJoinApiMapper implements ResponseMapper {
 
   extractTotalCount(rawJson: unknown): number | null {
     const response = rawJson as JustJoinResponse;
-    return response?.total ?? null;
+    return (response?.meta as { total?: number })?.total ?? null;
   }
 
   /**
    * Format salary from employment types array.
    * Prefers B2B, falls back to first available.
+   * Skips entries with null/0 salary values.
    */
   private formatSalary(
-    types?: Array<{ type: string; from: number; to: number; currency: string }>,
+    types?: Array<{ type: string; from: number | null; to: number | null; currency: string }>,
   ): string {
     if (!types || types.length === 0) return "";
 
     const b2b = types.find((t) => t.type === "b2b");
     const preferred = b2b ?? types[0];
 
+    // Skip if salary values are null or zero
+    if (!preferred.from || !preferred.to) return "";
     if (preferred.from === 0 && preferred.to === 0) return "";
 
     const from = preferred.from.toLocaleString("pl-PL");

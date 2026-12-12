@@ -33,6 +33,7 @@ type AngularJobsLLMOutput = z.infer<typeof AngularJobsOutputSchema>;
 
 interface AngularJobsTransformed {
   id: string;
+  url: string;
   title: string;
   company: string;
   salaryMin: number;
@@ -64,7 +65,7 @@ const angularJobsSchema: SchemaDefinition<
     "Senior Frontend Developer (Angular) job listings — hybryda/office, salary >= 18k PLN B2B, preferowane nowe technologie, przemysł, eko",
 
   // ── Phase 1: Fetch ──────────────────────────────────────
-  defaultQuery: "angular senior frontend",
+  defaultQuery: "angular",
   maxItems: 20,
   fetchers: [
     new JustJoinApiFetcher(),
@@ -182,12 +183,13 @@ Published: ${news.publishedAt}`;
     },
   },
 
-  // ── Phase 3b: Transform — add UUID ──────────────────────
+  // ── Phase 3b: Transform — add UUID + URL ───────────────
   transform: (
     data: AngularJobsLLMOutput,
-    _original: RawNewsItem
+    original: RawNewsItem
   ): AngularJobsTransformed => ({
     id: uuidv4(),
+    url: original.url,
     title: data.title,
     company: data.company,
     salaryMin: Number(data.salaryMin),
@@ -202,9 +204,17 @@ Published: ${news.publishedAt}`;
     createdAt: new Date().toISOString(),
   }),
 
-  // ── Phase 4 + 5: Storage + Output — auto-generowane ────
+  // ── Phase 4: Storage — auto-generowane ─────────────────
   storage: auto.storage as any,
-  output: auto.output as any,
+
+  // ── Phase 5: Output — auto + URL ───────────────────────
+  output: {
+    sheetsColumns: [...auto.output.sheetsColumns, "Url"],
+    mapToRow: (item: AngularJobsTransformed): (string | number | boolean)[] => [
+      ...auto.output.mapToRow(item as any),
+      item.url,
+    ],
+  },
 };
 
 export default angularJobsSchema;

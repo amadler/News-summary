@@ -7,11 +7,12 @@ import { NoFluffApiMapper } from "./mappers/nofluff-api.mapper.js";
 /**
  * Shared engine config for NoFluffJobs API.
  * Endpoint: POST https://nofluffjobs.com/api/search/posting
+ * Required query params: salaryCurrency=PLN, salaryPeriod=month
  * Pagination: page-based (pageTo, pageSize=20)
  * Rate limit: 2s delay with ±30% jitter, 3 retries, User-Agent rotation
  */
 const ENGINE_CONFIG: HttpFetcherEngineConfig = {
-  baseUrl: "https://nofluffjobs.com/api/search/posting",
+  baseUrl: "https://nofluffjobs.com/api/search/posting?salaryCurrency=PLN&salaryPeriod=month",
   method: "POST",
   headers: {
     "Content-Type": "application/json",

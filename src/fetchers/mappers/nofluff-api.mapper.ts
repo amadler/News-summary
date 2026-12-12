@@ -33,37 +33,28 @@ interface NoFluffOffer {
  * NoFluffJobs API response shape.
  */
 interface NoFluffResponse {
-  posting: {
-    pageSize: number;
-    pageTo: number;
-    totalCount: number;
-  };
-  searchMeta?: {
-    totalCount: number;
-  };
+  postings: NoFluffOffer[];
+  totalCount: number;
+  totalPages: number;
+  criteriaSearch?: Record<string, unknown>;
 }
-
-/**
- * The actual offers array is at the top level of the response.
- * NFJ returns an array of offers directly.
- */
-type NoFluffApiResponse = NoFluffOffer[];
 
 /**
  * Mapper for NoFluffJobs internal REST API.
  *
  * Endpoint: POST https://nofluffjobs.com/api/search/posting
  * Pagination: page-based (pageTo, pageSize)
- * Items are the top-level array in the response.
+ * Items are in `response.postings[]`.
  */
 export class NoFluffApiMapper implements ResponseMapper {
   readonly sourceName = "nofluffjobs_api";
 
   extractItems(rawJson: unknown): unknown[] {
-    if (!Array.isArray(rawJson)) {
+    const response = rawJson as NoFluffResponse;
+    if (!response || !Array.isArray(response.postings)) {
       return [];
     }
-    return rawJson;
+    return response.postings;
   }
 
   mapToRawNewsItem(item: unknown, query: string): RawNewsItem {
@@ -113,7 +104,7 @@ export class NoFluffApiMapper implements ResponseMapper {
 
   extractTotalCount(rawJson: unknown): number | null {
     const response = rawJson as NoFluffResponse;
-    return response?.searchMeta?.totalCount ?? response?.posting?.totalCount ?? null;
+    return response?.totalCount ?? null;
   }
 
   private formatSalary(salary: NoFluffOffer["salary"]): string {
