@@ -33,10 +33,6 @@ interface PracujResponse {
 
 /**
  * Mapper for Pracuj.pl internal REST API.
- *
- * Endpoint: GET https://massachusetts.pracuj.pl/recommendedJobOffers/listing/grouped
- * Pagination: offset-based (offset, limit)
- * Items are in `response.offerGroupPage.singleOfferGroups[].offers[]`.
  */
 export class PracujPlMapper implements ResponseMapper {
   readonly sourceName = "pracujpl_api";
@@ -47,7 +43,6 @@ export class PracujPlMapper implements ResponseMapper {
       return [];
     }
 
-    // Flatten all offers from all groups
     const items: PracujOffer[] = [];
     for (const group of response.offerGroupPage.singleOfferGroups) {
       if (Array.isArray(group.offers)) {
@@ -60,24 +55,7 @@ export class PracujPlMapper implements ResponseMapper {
   mapToRawNewsItem(item: unknown, query: string): RawNewsItem {
     const offer = item as PracujOffer;
     const now = new Date().toISOString();
-
-    const location = offer.offers?.[0]?.displayWorkplace ?? "Poland";
-    const workMode = offer.workModes?.[0] ?? "";
-    const contractType = offer.typesOfContract?.[0] ?? "";
-    const positionLevel = offer.positionLevels?.[0] ?? "";
-    const salary = offer.salaryDisplayText ?? "";
-
-    // Build snippet
-    const snippet = [
-      `Company: ${offer.companyName}`,
-      location ? `Location: ${location}` : "",
-      workMode ? `Work mode: ${workMode}` : "",
-      contractType ? `Contract: ${contractType}` : "",
-      positionLevel ? `Level: ${positionLevel}` : "",
-      salary ? `Salary: ${salary}` : "",
-    ]
-      .filter(Boolean)
-      .join(" | ");
+    const snippet = this.buildSnippet(offer);
 
     return {
       id: uuidv4(),
@@ -91,14 +69,53 @@ export class PracujPlMapper implements ResponseMapper {
     };
   }
 
-  extractNextPage(rawJson: unknown): number | null {
-    // Pracuj.pl uses offset-based pagination.
-    // The engine handles auto-increment offset, so we return null.
+  extractNextPage(_rawJson: unknown): number | null {
     return null;
   }
 
   extractTotalCount(rawJson: unknown): number | null {
     const response = rawJson as PracujResponse;
     return response?.totalCount ?? null;
+  }
+
+  private buildSnippet(offer: PracujOffer): string {
+    const parts = this.buildSnippetParts(offer);
+    return parts.filter(Boolean).join(" | ");
+  }
+
+  private buildSnippetParts(offer: PracujOffer): string[] {
+    return [
+      `Company: ${offer.companyName}`,
+      this.formatLocation(offer),
+      this.formatWorkMode(offer),
+      this.formatContractType(offer),
+      this.formatPositionLevel(offer),
+      this.formatSalaryField(offer),
+    ];
+  }
+
+  private formatLocation(offer: PracujOffer): string {
+    const location = offer.offers?.[0]?.displayWorkplace ?? "Poland";
+    return location ? `Location: ${location}` : "";
+  }
+
+  private formatWorkMode(offer: PracujOffer): string {
+    const workMode = offer.workModes?.[0] ?? "";
+    return workMode ? `Work mode: ${workMode}` : "";
+  }
+
+  private formatContractType(offer: PracujOffer): string {
+    const contractType = offer.typesOfContract?.[0] ?? "";
+    return contractType ? `Contract: ${contractType}` : "";
+  }
+
+  private formatPositionLevel(offer: PracujOffer): string {
+    const positionLevel = offer.positionLevels?.[0] ?? "";
+    return positionLevel ? `Level: ${positionLevel}` : "";
+  }
+
+  private formatSalaryField(offer: PracujOffer): string {
+    const salary = offer.salaryDisplayText ?? "";
+    return salary ? `Salary: ${salary}` : "";
   }
 }

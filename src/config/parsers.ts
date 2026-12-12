@@ -18,7 +18,7 @@ export function parseSourcePriority(value: string): Record<string, number> {
   const map: Record<string, number> = {};
   for (const entry of value.split(",")) {
     const [key, val] = entry.split("=").map((s) => s.trim());
-    if (key && val !== undefined) {
+    if (key && val != null) {
       map[key] = Number(val);
     }
   }

@@ -10,12 +10,16 @@ export function initDatabase(): Database.Database {
   const dbPath = path.resolve(env.SQLITE_PATH);
   const db = new Database(dbPath);
 
-  // Włącz WAL mode dla lepszej wydajności przy odczytach
   db.pragma("journal_mode = WAL");
 
-  // ──────────────────────────────────────────────
-  // Tabela: raw_news
-  // ──────────────────────────────────────────────
+  createTables(db);
+  createIndexes(db);
+
+  console.log(`✅ SQLite initialized at ${dbPath}`);
+  return db;
+}
+
+function createRawNewsTable(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS raw_news (
       id TEXT PRIMARY KEY,
@@ -29,10 +33,9 @@ export function initDatabase(): Database.Database {
       processing_status TEXT DEFAULT 'pending'
     );
   `);
+}
 
-  // ──────────────────────────────────────────────
-  // Tabela: radar_signals
-  // ──────────────────────────────────────────────
+function createRadarSignalsTable(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS radar_signals (
       id TEXT PRIMARY KEY,
@@ -46,10 +49,9 @@ export function initDatabase(): Database.Database {
       FOREIGN KEY (raw_news_id) REFERENCES raw_news(id)
     );
   `);
+}
 
-  // ──────────────────────────────────────────────
-  // Tabela: pipeline_log
-  // ──────────────────────────────────────────────
+function createPipelineLogTable(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS pipeline_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,10 +65,9 @@ export function initDatabase(): Database.Database {
       created_at TEXT NOT NULL
     );
   `);
+}
 
-  // ──────────────────────────────────────────────
-  // Tabela: usage_log
-  // ──────────────────────────────────────────────
+function createUsageLogTable(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS usage_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,10 +82,16 @@ export function initDatabase(): Database.Database {
       created_at TEXT NOT NULL
     );
   `);
+}
 
-  // ──────────────────────────────────────────────
-  // Indeksy
-  // ──────────────────────────────────────────────
+function createTables(db: Database.Database): void {
+  createRawNewsTable(db);
+  createRadarSignalsTable(db);
+  createPipelineLogTable(db);
+  createUsageLogTable(db);
+}
+
+function createIndexes(db: Database.Database): void {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_raw_news_url ON raw_news(url);
     CREATE INDEX IF NOT EXISTS idx_raw_news_status ON raw_news(processing_status);
@@ -95,7 +102,4 @@ export function initDatabase(): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_usage_log_service ON usage_log(service);
     CREATE INDEX IF NOT EXISTS idx_usage_log_created ON usage_log(created_at);
   `);
-
-  console.log(`✅ SQLite initialized at ${dbPath}`);
-  return db;
 }

@@ -7,6 +7,9 @@ import type { UsageTracker } from "../usage/tracker.js";
 
 type CustomFeed = Record<string, unknown>;
 type CustomItem = {
+  title?: string;
+  link?: string;
+  pubDate?: string;
   contentSnippet?: string;
   isoDate?: string;
 };
@@ -21,9 +24,6 @@ const parser = new Parser<CustomFeed, CustomItem>({
 
 /**
  * Google News RSS Fetcher — pobiera newsy z Google News RSS.
- *
- * Używa `rss-parser` do parsowania kanałów RSS.
- * Iteruje po wszystkich URL-ach z `getGoogleNewsUrls()`.
  */
 export class GoogleNewsRssFetcher implements Fetcher {
   private readonly usageTracker?: UsageTracker;
@@ -32,63 +32,73 @@ export class GoogleNewsRssFetcher implements Fetcher {
     this.usageTracker = usageTracker;
   }
 
-  /**
-   * Fetchuje newsy ze wszystkich zapytań Google News RSS.
-   * @param _config Ignorowane — Google News używa predefiniowanych URL-i z configu.
-   */
   async fetch(_config: FetcherConfig): Promise<RawNewsItem[]> {
     const urls = getGoogleNewsUrls();
     const results: RawNewsItem[] = [];
     const now = new Date().toISOString();
 
     for (const url of urls) {
-      const startTime = Date.now();
-      try {
-        const feed = await parser.parseURL(url);
-        const durationMs = Date.now() - startTime;
-
-        this.usageTracker?.record({
-          service: "google_news_rss",
-          operation: "fetch",
-          durationMs,
-        });
-
-        if (!feed.items || feed.items.length === 0) {
-          continue;
-        }
-
-        for (const item of feed.items) {
-          if (!item.title || !item.link) {
-            continue;
-          }
-
-          results.push({
-            id: uuidv4(),
-            source: "google_news_rss",
-            title: item.title,
-            url: item.link,
-            publishedAt: item.isoDate ?? item.pubDate ?? now,
-            snippet: item.contentSnippet,
-            query: extractQueryFromUrl(url),
-            fetchedAt: now,
-          });
-        }
-      } catch (err) {
-        const durationMs = Date.now() - startTime;
-        console.error(
-          `[GoogleNewsRssFetcher] Error fetching ${url}:`,
-          err
-        );
-        this.usageTracker?.record({
-          service: "google_news_rss",
-          operation: "fetch",
-          error: err instanceof Error ? err.message : String(err),
-          durationMs,
-        });
-        // Kontynuuj z kolejnymi URL-ami
-      }
+      const items = await this.fetchSingleUrl(url, now);
+      results.push(...items);
     }
 
+    return results;
+  }
+
+  private async fetchSingleUrl(
+    url: string,
+    now: string,
+  ): Promise<RawNewsItem[]> {
+    const startTime = Date.now();
+    try {
+      const feed = await parser.parseURL(url);
+      const durationMs = Date.now() - startTime;
+
+      this.usageTracker?.record({
+        service: "google_news_rss",
+        operation: "fetch",
+        durationMs,
+      });
+
+      if (!feed.items || feed.items.length === 0) {
+        return [];
+      }
+
+      return this.mapFeedItems(feed.items, url, now);
+    } catch (err) {
+      const durationMs = Date.now() - startTime;
+      console.error(`[GoogleNewsRssFetcher] Error fetching ${url}:`, err);
+      this.usageTracker?.record({
+        service: "google_news_rss",
+        operation: "fetch",
+        error: err instanceof Error ? err.message : String(err),
+        durationMs,
+      });
+      return [];
+    }
+  }
+
+  private mapFeedItems(
+    items: CustomItem[],
+    url: string,
+    now: string,
+  ): RawNewsItem[] {
+    const results: RawNewsItem[] = [];
+    for (const item of items) {
+      if (!item.title || !item.link) {
+        continue;
+      }
+      results.push({
+        id: uuidv4(),
+        source: "google_news_rss",
+        title: item.title,
+        url: item.link,
+        publishedAt: item.isoDate ?? item.pubDate ?? now,
+        snippet: item.contentSnippet,
+        query: extractQueryFromUrl(url),
+        fetchedAt: now,
+      });
+    }
     return results;
   }
 }

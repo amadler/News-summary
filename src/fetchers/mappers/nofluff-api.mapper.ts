@@ -41,10 +41,6 @@ interface NoFluffResponse {
 
 /**
  * Mapper for NoFluffJobs internal REST API.
- *
- * Endpoint: POST https://nofluffjobs.com/api/search/posting
- * Pagination: page-based (pageTo, pageSize)
- * Items are in `response.postings[]`.
  */
 export class NoFluffApiMapper implements ResponseMapper {
   readonly sourceName = "nofluffjobs_api";
@@ -60,51 +56,58 @@ export class NoFluffApiMapper implements ResponseMapper {
   mapToRawNewsItem(item: unknown, query: string): RawNewsItem {
     const offer = item as NoFluffOffer;
     const now = new Date().toISOString();
-
-    // Build salary string
-    const salaryStr = this.formatSalary(offer.salary);
-
-    // Build skills string
-    const skillsStr = this.extractSkills(offer);
-
-    // Build location
-    const location = offer.location?.places?.[0]?.city ?? "Poland";
-    const remoteStr = offer.location?.fullyRemote ? "Fully Remote" : "On-site/Hybrid";
-
-    // Build snippet
-    const snippet = [
-      `Company: ${offer.name}`,
-      `Location: ${location} (${remoteStr})`,
-      `Seniority: ${offer.seniority?.join(", ") ?? "N/A"}`,
-      salaryStr ? `Salary: ${salaryStr}` : "",
-      skillsStr ? `Skills: ${skillsStr}` : "",
-    ]
-      .filter(Boolean)
-      .join(" | ");
+    const snippet = this.buildSnippet(offer);
 
     return {
       id: uuidv4(),
       source: "nofluffjobs_api",
       title: `${offer.title} @ ${offer.name}`,
       url: `https://nofluffjobs.com/pl/job/${offer.url}`,
-      publishedAt: now, // NFJ doesn't provide publish date in search results
+      publishedAt: now,
       snippet,
       query,
       fetchedAt: now,
     };
   }
 
-  extractNextPage(rawJson: unknown): number | null {
-    // NFJ doesn't expose page info in the response array itself.
-    // We use the posting metadata from the response wrapper.
-    // The response shape is: { posting: { pageTo, totalCount }, ...offers[] }
-    // We handle this via the engine's auto-increment page strategy.
+  extractNextPage(_rawJson: unknown): number | null {
     return null;
   }
 
   extractTotalCount(rawJson: unknown): number | null {
     const response = rawJson as NoFluffResponse;
     return response?.totalCount ?? null;
+  }
+
+  private buildSnippet(offer: NoFluffOffer): string {
+    const parts = this.buildSnippetParts(offer);
+    return parts.filter(Boolean).join(" | ");
+  }
+
+  private buildSnippetParts(offer: NoFluffOffer): string[] {
+    return [
+      `Company: ${offer.name}`,
+      this.formatLocation(offer),
+      `Seniority: ${offer.seniority?.join(", ") ?? "N/A"}`,
+      this.formatSalaryField(offer),
+      this.formatSkillsField(offer),
+    ];
+  }
+
+  private formatLocation(offer: NoFluffOffer): string {
+    const location = offer.location?.places?.[0]?.city ?? "Poland";
+    const remoteStr = offer.location?.fullyRemote ? "Fully Remote" : "On-site/Hybrid";
+    return `Location: ${location} (${remoteStr})`;
+  }
+
+  private formatSalaryField(offer: NoFluffOffer): string {
+    const salaryStr = this.formatSalary(offer.salary);
+    return salaryStr ? `Salary: ${salaryStr}` : "";
+  }
+
+  private formatSkillsField(offer: NoFluffOffer): string {
+    const skillsStr = this.extractSkills(offer);
+    return skillsStr ? `Skills: ${skillsStr}` : "";
   }
 
   private formatSalary(salary: NoFluffOffer["salary"]): string {

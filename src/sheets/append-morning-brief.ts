@@ -6,10 +6,6 @@ import {
 } from "./google-sheets.client.js";
 import type { AppendResult } from "./append-events.js";
 
-// ──────────────────────────────────────────────
-// Nagłówek
-// ──────────────────────────────────────────────
-
 const HEADER = [
   "date",
   "rank",
@@ -24,9 +20,6 @@ const HEADER = [
   "sourceUrl",
 ];
 
-/**
- * Wiersz rankingu do MorningBrief.
- */
 interface BriefRow {
   date: string;
   rank: number;
@@ -41,17 +34,10 @@ interface BriefRow {
   sourceUrl: string;
 }
 
-/**
- * Konstruuje MorningBriefRow z RadarSignal.
- */
 function signalToBriefRow(signal: RadarSignal, rank: number): BriefRow {
   const { rawNews, classification, impacts, reactionCheck } = signal;
-
-  // Unikalne asset nazwy
   const assetNames = [...new Set(impacts.map((i) => i.asset))];
   const marketsToWatch = assetNames.join(", ");
-
-  // Oczekiwana reakcja: asset: direction (confidence)
   const expectedReaction = impacts
     .map((i) => `${i.asset}: ${i.expectedDirection} (${i.confidence}/5)`)
     .join("; ");
@@ -71,16 +57,72 @@ function signalToBriefRow(signal: RadarSignal, rank: number): BriefRow {
   };
 }
 
-/**
- * Zapisuje Morning Brief do zakładki MorningBrief.
- *
- * Ranking:
- * 1. isMarketRelevant=true → eventStrength malejąco → novelty malejąco
- * 2. Jeśli po filtrze jest < maxRows, uzupełnia isMarketRelevant=false
- *    z najwyższym eventStrength (malejąco) → novelty malejąco
- * 3. Nagłówek tylko jeśli zakładka jest pusta
- * 4. Jeśli błąd auth/problem — dopisuje wiersz błędu jako adnotację
- */
+function sortByStrength(a: RadarSignal, b: RadarSignal): number {
+  const strengthDiff = b.classification.eventStrength - a.classification.eventStrength;
+  if (strengthDiff !== 0) return strengthDiff;
+  return b.classification.novelty - a.classification.novelty;
+}
+
+function selectTopSignals(signals: RadarSignal[], maxRows: number): RadarSignal[] {
+  const relevant = signals
+    .filter((s) => s.classification.isMarketRelevant)
+    .sort(sortByStrength);
+
+  const nonRelevant = signals
+    .filter((s) => !s.classification.isMarketRelevant)
+    .sort(sortByStrength);
+
+  const selected = [...relevant];
+  if (selected.length < maxRows) {
+    const fillCount = maxRows - selected.length;
+    selected.push(...nonRelevant.slice(0, fillCount));
+  }
+
+  return selected.slice(0, maxRows);
+}
+
+function briefRowsToValues(rows: BriefRow[]): (string | number | boolean)[][] {
+  return rows.map((row) => [
+    row.date,
+    row.rank,
+    row.headline,
+    row.actor,
+    row.theme,
+    row.shortSummary,
+    row.marketsToWatch,
+    row.expectedReaction,
+    row.whyItMatters,
+    row.riskNote,
+    row.sourceUrl,
+  ]);
+}
+
+async function appendErrorRow(
+  sheets: sheets_v4.Sheets,
+  spreadsheetId: string,
+  message: string,
+): Promise<void> {
+  try {
+    const errorRow = [
+      [
+        new Date().toISOString(),
+        "ERROR",
+        `Błąd generowania briefu: ${message}`,
+        "", "", "", "", "", "", "", "",
+      ],
+    ];
+    await sheets.spreadsheets.values.append({
+      spreadsheetId,
+      range: `${SHEET_TAB_MORNING_BRIEF}!A:K`,
+      valueInputOption: "USER_ENTERED",
+      insertDataOption: "INSERT_ROWS",
+      requestBody: { values: errorRow },
+    });
+  } catch {
+    // Ignoruj błędy adnotacji
+  }
+}
+
 export async function appendMorningBrief(
   sheets: sheets_v4.Sheets,
   spreadsheetId: string,
@@ -88,59 +130,11 @@ export async function appendMorningBrief(
   maxRows: number,
 ): Promise<AppendResult> {
   try {
-    // Podziel sygnały na isMarketRelevant=true i false
-    const relevant = signals
-      .filter((s) => s.classification.isMarketRelevant)
-      .sort((a, b) => {
-        // eventStrength malejąco, potem novelty malejąco
-        const strengthDiff =
-          b.classification.eventStrength - a.classification.eventStrength;
-        if (strengthDiff !== 0) return strengthDiff;
-        return b.classification.novelty - a.classification.novelty;
-      });
+    const selected = selectTopSignals(signals, maxRows);
+    const ranked = selected.map((signal, index) => signalToBriefRow(signal, index + 1));
+    const rows = briefRowsToValues(ranked);
 
-    const nonRelevant = signals
-      .filter((s) => !s.classification.isMarketRelevant)
-      .sort((a, b) => {
-        const strengthDiff =
-          b.classification.eventStrength - a.classification.eventStrength;
-        if (strengthDiff !== 0) return strengthDiff;
-        return b.classification.novelty - a.classification.novelty;
-      });
-
-    // Weź relevant (max maxRows), potem uzupełnij nonRelevant
-    const selected = [...relevant];
-    if (selected.length < maxRows) {
-      const fillCount = maxRows - selected.length;
-      selected.push(...nonRelevant.slice(0, fillCount));
-    }
-
-    const ranked = selected.slice(0, maxRows);
-
-    // Konstruuj wiersze
-    const rows = ranked.map((signal, index) => {
-      const row = signalToBriefRow(signal, index + 1);
-      return [
-        row.date,
-        row.rank,
-        row.headline,
-        row.actor,
-        row.theme,
-        row.shortSummary,
-        row.marketsToWatch,
-        row.expectedReaction,
-        row.whyItMatters,
-        row.riskNote,
-        row.sourceUrl,
-      ];
-    });
-
-    // Sprawdź czy zakładka jest pusta
-    const isEmpty = await isSheetTabEmpty(
-      sheets,
-      spreadsheetId,
-      SHEET_TAB_MORNING_BRIEF,
-    );
+    const isEmpty = await isSheetTabEmpty(sheets, spreadsheetId, SHEET_TAB_MORNING_BRIEF);
     const values = isEmpty ? [HEADER, ...rows] : rows;
 
     if (values.length === 0) {
@@ -155,45 +149,12 @@ export async function appendMorningBrief(
       requestBody: { values },
     });
 
-    console.log(
-      `✅ Google Sheets: zapisano ${rows.length} wierszy do "${SHEET_TAB_MORNING_BRIEF}"`,
-    );
+    console.log(`✅ Google Sheets: zapisano ${rows.length} wierszy do "${SHEET_TAB_MORNING_BRIEF}"`);
     return { success: true };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Nieznany błąd appendMorningBrief";
-
+    const message = err instanceof Error ? err.message : "Nieznany błąd appendMorningBrief";
     console.error(`❌ Google Sheets: błąd appendMorningBrief:`, err);
-
-    // Próbuj dopisać wiersz błędu jako adnotację
-    try {
-      const errorRow = [
-        [
-          new Date().toISOString(),
-          "ERROR",
-          `Błąd generowania briefu: ${message}`,
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-        ],
-      ];
-
-      await sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: `${SHEET_TAB_MORNING_BRIEF}!A:K`,
-        valueInputOption: "USER_ENTERED",
-        insertDataOption: "INSERT_ROWS",
-        requestBody: { values: errorRow },
-      });
-    } catch {
-      // Jeśli nawet adnotacja błędu się nie uda — ignoruj
-    }
-
+    await appendErrorRow(sheets, spreadsheetId, message);
     return { success: false, error: message };
   }
 }

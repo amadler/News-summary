@@ -3,11 +3,9 @@ import type { PipelineStep, PipelineContext, PipelineState } from "../pipeline.t
 import type { SchemaDefinition } from "../schema.types.js";
 
 /**
- * NEW generic save results step.
+ * Generic save results step.
  *
  * Saves transformed data to the schema's per-schema SQLite database.
- * Uses `schema.storage.createTableSQL`, `schema.storage.insertSQL`,
- * and `schema.storage.mapToRow` to persist data generically.
  */
 export class SaveResultsStep implements PipelineStep {
   readonly name = "SaveResults";
@@ -21,23 +19,44 @@ export class SaveResultsStep implements PipelineStep {
   execute(ctx: PipelineContext, state: PipelineState): Promise<void> {
     ctx.logger.info("SaveResults", `Saving results to schema DB: ${this.schema.name}`);
 
-    // Ensure the storage table exists
     this.ensureTable(ctx.db);
 
-    // Get the data to save from schemaData
-    const sd = state.schemaData as any;
-    const data = sd?.signals?.length > 0 ? sd.signals : sd?.classifications ?? [];
+    const data = this.getDataFromState(state);
 
     if (data.length === 0) {
       ctx.logger.info("SaveResults", "No data to save");
       return Promise.resolve();
     }
 
-    // Insert each item
+    const saved = this.insertData(ctx, data);
+    ctx.logger.info("SaveResults", `Saved ${saved}/${data.length} items`);
+
+    return Promise.resolve();
+  }
+
+  /**
+   * Extract data from pipeline state (signals or classifications).
+   */
+  private getDataFromState(state: PipelineState): Record<string, unknown>[] {
+    const sd = state.schemaData as Record<string, unknown> | undefined;
+    const signals = sd?.signals as Record<string, unknown>[] | undefined;
+    if (signals && signals.length > 0) return signals;
+
+    const classifications = sd?.classifications as Record<string, unknown>[] | undefined;
+    return classifications ?? [];
+  }
+
+  /**
+   * Insert all data items in a single transaction.
+   */
+  private insertData(
+    ctx: PipelineContext,
+    data: Record<string, unknown>[],
+  ): number {
     const storage = this.schema.storage!;
     const insertStmt = ctx.db.prepare(storage.insertSQL);
 
-    const insertMany = ctx.db.transaction((items: any[]) => {
+    const insertMany = ctx.db.transaction((items: Record<string, unknown>[]) => {
       let count = 0;
       for (const item of items) {
         const row = storage.mapToRow(item);
@@ -52,10 +71,7 @@ export class SaveResultsStep implements PipelineStep {
       return count;
     });
 
-    const saved = insertMany(data);
-    ctx.logger.info("SaveResults", `Saved ${saved}/${data.length} items`);
-
-    return Promise.resolve();
+    return insertMany(data);
   }
 
   /**

@@ -5,7 +5,7 @@ import type { Fetcher } from "../fetchers/types.js";
 import type { PipelineContext, PipelineState } from "./pipeline.types.js";
 import type { SchemaDefinition } from "./schema.types.js";
 import { PipelineLogger } from "../usage/pipeline-logger.js";
-import { UsageTracker } from "../usage/tracker.js";
+import type { UsageTracker } from "../usage/tracker.js";
 import { env } from "../config/env.js";
 import { buildSteps } from "./build-steps.js";
 import { autoSchema } from "./auto-schema.js";
@@ -29,30 +29,14 @@ export interface SchemaBootstrapResult {
  * 2. Builds pipeline steps from the schema
  * 3. Executes each step in sequence
  * 4. Collects errors and logs results
- *
- * @param deps - Bootstrapped infrastructure dependencies
- * @param schema - The schema definition to run
  */
 export async function runSchemaPipeline(
   deps: SchemaBootstrapResult,
   schema: SchemaDefinition,
 ): Promise<void> {
   const logger = new PipelineLogger(deps.db);
-  //TODO: Rozważyć czy nie wymuszać schemy w template
-  // ── Auto-fallback dla storage/output/prompt ────────────
-  // Jeśli schema nie ma storage/output, generujemy z Zod
-  if (schema.llm.outputSchema && typeof schema.llm.outputSchema === "object" && "shape" in schema.llm.outputSchema) {
-    const auto = autoSchema(schema.name.replace(/-/g, "_"), schema.llm.outputSchema as any);
-    if (!schema.storage) {
-      (schema as any).storage = auto.storage;
-    }
-    if (!schema.output) {
-      (schema as any).output = auto.output;
-    }
-    if (!schema.llm.systemPrompt) {
-      (schema as any).llm.systemPrompt = auto.systemPrompt;
-    }
-  }
+
+  applyAutoSchema(schema);
 
   const steps = buildSteps(schema);
 
@@ -76,22 +60,68 @@ export async function runSchemaPipeline(
   logger.info("Pipeline", `Starting schema pipeline: ${schema.name} (${schema.description})`);
 
   for (const step of steps) {
-    const startTime = Date.now();
-    try {
-      logger.info(step.name, "Starting step");
-      await step.execute(ctx, state);
-      logger.info(step.name, `Completed in ${Date.now() - startTime}ms`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      ctx.errors.push(`Step "${step.name}" failed: ${msg}`);
-      logger.error(step.name, `Failed after ${Date.now() - startTime}ms: ${msg}`, {
-        errorType: err instanceof Error ? err.constructor.name : "Unknown",
-        stackTrace: err instanceof Error ? err.stack : undefined,
-      });
-    }
+    await executeStep(step, ctx, state, logger);
   }
 
-  // ── Summary ──────────────────────────────────────────────
+  printPipelineSummary(ctx, logger, schema);
+}
+
+/**
+ * Apply auto-schema fallback for storage/output/prompt if not defined.
+ */
+function applyAutoSchema(schema: SchemaDefinition): void {
+  const llmOutput = schema.llm?.outputSchema;
+  if (!llmOutput || typeof llmOutput !== "object" || !("shape" in llmOutput)) {
+    return;
+  }
+
+  const auto = autoSchema(schema.name.replace(/-/g, "_"), llmOutput as Parameters<typeof autoSchema>[1]);
+  if (!schema.storage) {
+    (schema as unknown as Record<string, unknown>).storage = auto.storage;
+  }
+  if (!schema.output) {
+    (schema as unknown as Record<string, unknown>).output = auto.output;
+  }
+  if (!schema.llm.systemPrompt) {
+    (schema as unknown as Record<string, unknown>).llm = {
+      ...schema.llm,
+      systemPrompt: auto.systemPrompt,
+    };
+  }
+}
+
+/**
+ * Execute a single pipeline step with timing and error handling.
+ */
+async function executeStep(
+  step: { readonly name: string; execute(ctx: PipelineContext, state: PipelineState): Promise<void> },
+  ctx: PipelineContext,
+  state: PipelineState,
+  logger: PipelineLogger,
+): Promise<void> {
+  const startTime = Date.now();
+  try {
+    logger.info(step.name, "Starting step");
+    await step.execute(ctx, state);
+    logger.info(step.name, `Completed in ${Date.now() - startTime}ms`);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    ctx.errors.push(`Step "${step.name}" failed: ${msg}`);
+    logger.error(step.name, `Failed after ${Date.now() - startTime}ms: ${msg}`, {
+      errorType: err instanceof Error ? err.constructor.name : "Unknown",
+      stackTrace: err instanceof Error ? err.stack : undefined,
+    });
+  }
+}
+
+/**
+ * Print pipeline summary and usage tracking.
+ */
+function printPipelineSummary(
+  ctx: PipelineContext,
+  logger: PipelineLogger,
+  schema: SchemaDefinition,
+): void {
   logger.printErrorSummary();
 
   if (ctx.errors.length === 0) {
@@ -103,7 +133,6 @@ export async function runSchemaPipeline(
     );
   }
 
-  // Usage tracking summary
   if (env.ENABLE_USAGE_TRACKING) {
     ctx.usageTracker.printSummary();
   }

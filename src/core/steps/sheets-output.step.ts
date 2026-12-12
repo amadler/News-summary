@@ -25,37 +25,63 @@ export class SchemaSheetsOutputStep implements PipelineStep {
       return;
     }
 
-    const output = this.schema.output!;
-    const tabName = output.sheetTabName ?? this.schema.name;
+    const tabName = await this.ensureSheetTab(ctx);
+    if (!tabName) return;
 
-    // Ensure the sheet tab exists
-    const ok = await ensureSheetTab(ctx.sheets, ctx.spreadsheetId, tabName);
-    if (!ok) {
-      ctx.errors.push(`Cannot ensure sheet tab "${tabName}"`);
-      ctx.logger.error("SheetsOutput", `Cannot ensure sheet tab "${tabName}" — disabling sheets`);
-      return;
-    }
-
-    // Get the data to write from schemaData
-    const sd = state.schemaData as any;
-    const data = sd?.signals?.length > 0 ? sd.signals : sd?.classifications ?? [];
-
+    const data = this.getDataFromState(state);
     if (data.length === 0) {
       ctx.logger.info("SheetsOutput", "No data to write");
       return;
     }
 
-    // Build rows: header + data
-    const header = output.sheetsColumns;
-    const rows = data.map((item: any) => output.mapToRow(item));
+    await this.writeRows(ctx, tabName, data);
+    await this.formatTab(ctx, tabName);
+  }
 
-    // Write to sheets
-    const sheets = ctx.sheets;
-    const spreadsheetId = ctx.spreadsheetId;
+  /**
+   * Ensure the sheet tab exists and return its name.
+   */
+  private async ensureSheetTab(ctx: PipelineContext): Promise<string | null> {
+    const output = this.schema.output!;
+    const tabName = output.sheetTabName ?? this.schema.name;
+
+    const ok = await ensureSheetTab(ctx.sheets!, ctx.spreadsheetId!, tabName);
+    if (!ok) {
+      ctx.errors.push(`Cannot ensure sheet tab "${tabName}"`);
+      ctx.logger.error("SheetsOutput", `Cannot ensure sheet tab "${tabName}" — disabling sheets`);
+      return null;
+    }
+
+    return tabName;
+  }
+
+  /**
+   * Extract data from pipeline state.
+   */
+  private getDataFromState(state: PipelineState): Record<string, unknown>[] {
+    const sd = state.schemaData as Record<string, unknown> | undefined;
+    const signals = sd?.signals as Record<string, unknown>[] | undefined;
+    if (signals && signals.length > 0) return signals;
+
+    const classifications = sd?.classifications as Record<string, unknown>[] | undefined;
+    return classifications ?? [];
+  }
+
+  /**
+   * Write header + data rows to the sheet.
+   */
+  private async writeRows(
+    ctx: PipelineContext,
+    tabName: string,
+    data: Record<string, unknown>[],
+  ): Promise<void> {
+    const output = this.schema.output!;
+    const header = output.sheetsColumns;
+    const rows = data.map((item) => output.mapToRow(item));
 
     const startTime = Date.now();
-    const appendResult = await sheets.spreadsheets.values.append({
-      spreadsheetId,
+    const appendResult = await ctx.sheets!.spreadsheets.values.append({
+      spreadsheetId: ctx.spreadsheetId!,
       range: tabName,
       valueInputOption: "USER_ENTERED",
       requestBody: {
@@ -70,14 +96,24 @@ export class SchemaSheetsOutputStep implements PipelineStep {
       httpStatus: appendResult.status,
     });
 
-    // Format the sheet tab
-    await formatSheetTab(ctx.sheets, ctx.spreadsheetId, tabName, {
-      columnCount: header.length,
-      wrapColumns: [header.length - 1], // Wrap the last column (usually reason/summary)
-    }).catch(() => {
-      // Formatting is optional — don't fail if it errors
-    });
-
     ctx.logger.info("SheetsOutput", `Wrote ${rows.length} rows to tab "${tabName}"`);
+  }
+
+  /**
+   * Format the sheet tab (optional — errors are silently ignored).
+   */
+  private async formatTab(
+    ctx: PipelineContext,
+    tabName: string,
+  ): Promise<void> {
+    const output = this.schema.output!;
+    const header = output.sheetsColumns;
+
+    await formatSheetTab(ctx.sheets!, ctx.spreadsheetId!, tabName, {
+      columnCount: header.length,
+      wrapColumns: [header.length - 1],
+    }).catch(() => {
+      // Formatting is optional
+    });
   }
 }

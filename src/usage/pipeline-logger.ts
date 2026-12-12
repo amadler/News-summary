@@ -41,12 +41,7 @@ export class PipelineLogger {
     const prefix = `[${this.runId.slice(0, 8)}]`;
 
     // Console output
-    const logFn =
-      entry.level === "error"
-        ? console.error
-        : entry.level === "warn"
-          ? console.warn
-          : console.log;
+    const logFn = getLogFunction(entry.level);
 
     const newsTag = entry.newsId ? ` [news:${entry.newsId.slice(0, 8)}]` : "";
     logFn(`${prefix} ${entry.level.toUpperCase()} ${entry.stepName}${newsTag}: ${entry.message}`);
@@ -136,6 +131,12 @@ export class PipelineLogger {
 // ──────────────────────────────────────────────
 // Helpers
 // ──────────────────────────────────────────────
+
+function getLogFunction(level: LogLevel): typeof console.log {
+  if (level === "error") return console.error;
+  if (level === "warn") return console.warn;
+  return console.log;
+}
 
 function mapRowToLogEntry(row: Record<string, unknown>): LogEntry {
   return {

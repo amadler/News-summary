@@ -2,7 +2,7 @@ import type { PipelineStep, PipelineContext, PipelineState } from "../pipeline.t
 import type { SchemaDefinition } from "../schema.types.js";
 
 /**
- * NEW optional transform step.
+ * Optional transform step.
  *
  * If the schema defines a `transform` function, this step applies it
  * to each LLM output (paired with the original news item by index).
@@ -25,17 +25,37 @@ export class TransformStep implements PipelineStep {
 
     ctx.logger.info("Transform", "Applying schema transform to LLM outputs");
 
-    const classifications = (state.schemaData as any)?.classifications ?? [];
-    const transformed = classifications.map((classification: any, index: number) => {
-      const originalNews = state.scoredNews[index];
-      return this.schema.transform!(classification, originalNews);
-    });
+    const classifications = this.getClassifications(state);
+    const transformed = this.applyTransform(classifications, state);
 
-    // Store transformed data in schemaData for downstream steps
-    state.schemaData = { ...(state.schemaData as any), signals: transformed };
+    state.schemaData = {
+      ...(state.schemaData as Record<string, unknown> | undefined),
+      signals: transformed,
+    };
 
     ctx.logger.info("Transform", `Transformed ${transformed.length} items`);
 
     return Promise.resolve();
+  }
+
+  /**
+   * Extract classifications from pipeline state.
+   */
+  private getClassifications(state: PipelineState): Record<string, unknown>[] {
+    const sd = state.schemaData as Record<string, unknown> | undefined;
+    return (sd?.classifications as Record<string, unknown>[]) ?? [];
+  }
+
+  /**
+   * Apply the schema's transform function to each classification.
+   */
+  private applyTransform(
+    classifications: Record<string, unknown>[],
+    state: PipelineState,
+  ): unknown[] {
+    return classifications.map((classification, index) => {
+      const originalNews = state.scoredNews[index];
+      return this.schema.transform!(classification, originalNews);
+    });
   }
 }

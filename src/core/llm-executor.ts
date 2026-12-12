@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 import type { LLMConfig } from "../llm/types.js";
 import type { UsageTracker } from "../usage/tracker.js";
 import type { RawNewsItem } from "../data/models.js";
@@ -58,50 +58,86 @@ export class LlmExecutor<TLLMOutput extends Record<string, unknown>> {
   /**
    * Extract structured data from a news item using the LLM.
    * Retries with exponential backoff on failure.
-   *
-   * @param news - The raw news item to classify
-   * @returns The parsed and validated LLM output
    */
   async extract(news: RawNewsItem): Promise<TLLMOutput> {
     const userPrompt = this.buildUserPrompt(news);
+    const lastError = await this.attemptWithRetries(userPrompt, news.id);
+
+    throw lastError ?? new Error(`[LlmExecutor] all ${this.config.maxRetries} attempts failed for news ${news.id}`);
+  }
+
+  /**
+   * Attempt extraction with retries and exponential backoff.
+   */
+  private async attemptWithRetries(
+    userPrompt: string,
+    newsId: string,
+  ): Promise<Error | null> {
     let lastError: Error | null = null;
 
     for (let attempt = 1; attempt <= this.config.maxRetries; attempt++) {
       const startTime = Date.now();
       try {
-        const result = await this.callOpenRouter(userPrompt, news.id);
-        const durationMs = Date.now() - startTime;
-        this.usageTracker?.record({
-          service: "openrouter",
-          operation: "extract",
-          promptTokens: result.usage?.promptTokens,
-          completionTokens: result.usage?.completionTokens,
-          totalTokens: result.usage?.totalTokens,
-          durationMs,
-        });
-        return result.data;
+        const result = await this.callOpenRouter(userPrompt, newsId);
+        this.recordSuccess(startTime, result);
+        return null; // success — no error to throw
       } catch (error) {
-        const durationMs = Date.now() - startTime;
-        lastError = error instanceof Error ? error : new Error(String(error));
-        console.error(
-          `[LlmExecutor] attempt ${attempt}/${this.config.maxRetries} failed: ${lastError.message}`,
-        );
-
-        this.usageTracker?.record({
-          service: "openrouter",
-          operation: "extract",
-          error: lastError.message,
-          durationMs,
-        });
-
+        lastError = this.handleAttemptError(error, attempt, startTime);
         if (attempt < this.config.maxRetries) {
-          const delay = Math.min(1000 * Math.pow(2, attempt - 1), 10_000);
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          await this.delayBeforeRetry(attempt);
         }
       }
     }
 
-    throw lastError ?? new Error(`[LlmExecutor] all ${this.config.maxRetries} attempts failed for news ${news.id}`);
+    return lastError;
+  }
+
+  /**
+   * Record a successful API call.
+   */
+  private recordSuccess(
+    startTime: number,
+    result: LlmExtractionResult<TLLMOutput>,
+  ): void {
+    this.usageTracker?.record({
+      service: "openrouter",
+      operation: "extract",
+      promptTokens: result.usage?.promptTokens,
+      completionTokens: result.usage?.completionTokens,
+      totalTokens: result.usage?.totalTokens,
+      durationMs: Date.now() - startTime,
+    });
+  }
+
+  /**
+   * Handle a failed attempt — log and record error.
+   */
+  private handleAttemptError(
+    error: unknown,
+    attempt: number,
+    startTime: number,
+  ): Error {
+    const err = error instanceof Error ? error : new Error(String(error));
+    console.error(
+      `[LlmExecutor] attempt ${attempt}/${this.config.maxRetries} failed: ${err.message}`,
+    );
+
+    this.usageTracker?.record({
+      service: "openrouter",
+      operation: "extract",
+      error: err.message,
+      durationMs: Date.now() - startTime,
+    });
+
+    return err;
+  }
+
+  /**
+   * Wait with exponential backoff before the next retry.
+   */
+  private async delayBeforeRetry(attempt: number): Promise<void> {
+    const delay = Math.min(1000 * Math.pow(2, attempt - 1), 10_000);
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 
   /**
@@ -138,6 +174,16 @@ export class LlmExecutor<TLLMOutput extends Record<string, unknown>> {
       );
     }
 
+    return this.parseApiResponse(response, newsId);
+  }
+
+  /**
+   * Parse the API response and validate against the output schema.
+   */
+  private async parseApiResponse(
+    response: Response,
+    newsId: string,
+  ): Promise<LlmExtractionResult<TLLMOutput>> {
     const data = (await response.json()) as {
       choices?: { message?: { content?: string } }[];
       usage?: {

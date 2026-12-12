@@ -2,24 +2,12 @@
  * autoSchema — helper do generowania storage/output/prompt z Zod schema.
  *
  * Każdy schema woła tę funkcję zamiast pisać ręcznie SQL, mapowanie i prompt.
- *
- * @example
- * ```ts
- * const auto = autoSchema("gpu_prices", OutputSchema);
- *
- * const schema: SchemaDefinition = {
- *   name: "gpu-prices",
- *   fetchers: [...],
- *   llm: { outputSchema: OutputSchema },
- *   storage: auto.storage,   // ← 1 linia zamiast 50
- *   output: auto.output,     // ← 1 linia zamiast 40
- * };
- * ```
  */
-
 import { z } from "zod";
 
 // ── Typy pomocnicze ─────────────────────────────────────
+
+type SheetsRow = (string | number | boolean)[];
 
 export interface AutoStorage {
   createTableSQL: string;
@@ -30,7 +18,7 @@ export interface AutoStorage {
 
 export interface AutoOutput {
   sheetsColumns: string[];
-  mapToRow: (item: Record<string, unknown>) => (string | number | boolean)[];
+  mapToRow: (item: Record<string, unknown>) => SheetsRow;
   sheetTabName?: string;
 }
 
@@ -46,9 +34,9 @@ function zodTypeToSqlType(type: z.ZodTypeAny): string {
   if (type instanceof z.ZodString) return "TEXT";
   if (type instanceof z.ZodNumber) return "REAL";
   if (type instanceof z.ZodBoolean) return "INTEGER";
-  if (type instanceof z.ZodArray) return "TEXT"; // JSON.stringify
+  if (type instanceof z.ZodArray) return "TEXT";
   if (type instanceof z.ZodEnum) return "TEXT";
-  if (type instanceof z.ZodUnion) return "TEXT"; // fallback
+  if (type instanceof z.ZodUnion) return "TEXT";
   return "TEXT";
 }
 
@@ -56,16 +44,12 @@ function camelToSnake(str: string): string {
   return str.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`);
 }
 
-// ── Główna funkcja ──────────────────────────────────────
+// ── Generowanie CREATE TABLE ────────────────────────────
 
-export function autoSchema(
+function generateCreateTableSQL(
   tableName: string,
-  zodSchema: z.ZodObject<any>,
-): AutoResult {
-  const shape = zodSchema.shape;
-  const fields = Object.entries(shape) as [string, z.ZodTypeAny][];
-
-  // ── 1. CREATE TABLE ────────────────────────────────────
+  fields: [string, z.ZodTypeAny][],
+): string {
   const columns: string[] = ["  id TEXT PRIMARY KEY"];
 
   for (const [key, type] of fields) {
@@ -75,23 +59,30 @@ export function autoSchema(
   }
   columns.push("  created_at TEXT NOT NULL");
 
-  const createTableSQL = [
+  return [
     `CREATE TABLE IF NOT EXISTS ${tableName} (`,
     columns.join(",\n"),
     ");",
   ].join("\n");
+}
 
-  // ── 2. INSERT ──────────────────────────────────────────
+// ── Generowanie INSERT ──────────────────────────────────
+
+function generateInsertSQL(
+  tableName: string,
+  fields: [string, z.ZodTypeAny][],
+): string {
   const colNames = ["id", ...fields.map(([k]) => camelToSnake(k)), "created_at"];
-
   const placeholders = ["@id", ...fields.map(([k]) => `@${k}`), "@createdAt"];
+  return `INSERT INTO ${tableName} (${colNames.join(", ")})\nVALUES (${placeholders.join(", ")})`;
+}
 
-  const insertSQL = `INSERT INTO ${tableName} (${colNames.join(", ")})\nVALUES (${placeholders.join(", ")})`;
+// ── Generowanie mapToRow ────────────────────────────────
 
-  // ── 3. mapToRow (dla SQLite) ──────────────────────────
-  const mapToRow = (
-    item: Record<string, unknown>,
-  ): Record<string, unknown> => {
+function generateMapToRow(
+  fields: [string, z.ZodTypeAny][],
+): (item: Record<string, unknown>) => Record<string, unknown> {
+  return (item: Record<string, unknown>): Record<string, unknown> => {
     const row: Record<string, unknown> = {
       id: item.id ?? "",
     };
@@ -108,21 +99,27 @@ export function autoSchema(
     row.createdAt = new Date().toISOString();
     return row;
   };
+}
 
-  // ── 4. Sheets columns ─────────────────────────────────
-  const sheetsColumns = fields.map(([key]) => {
-    // camelCase → "Camel Case"
+// ── Generowanie sheets columns ──────────────────────────
+
+function generateSheetsColumns(fields: [string, z.ZodTypeAny][]): string[] {
+  const columns = fields.map(([key]) => {
     return key
       .replace(/^[a-z]/, (l) => l.toUpperCase())
       .replace(/[A-Z]/g, (l) => ` ${l}`);
   });
-  sheetsColumns.unshift("Date");
+  columns.unshift("Date");
+  return columns;
+}
 
-  // ── 5. sheetsMapToRow ─────────────────────────────────
-  const sheetsMapToRow = (
-    item: Record<string, unknown>,
-  ): (string | number | boolean)[] => {
-    const row: (string | number | boolean)[] = [new Date().toISOString()];
+// ── Generowanie sheets mapToRow ─────────────────────────
+
+function generateSheetsMapToRow(
+  fields: [string, z.ZodTypeAny][],
+): (item: Record<string, unknown>) => SheetsRow {
+  return (item: Record<string, unknown>): SheetsRow => {
+    const row: SheetsRow = [new Date().toISOString()];
     for (const [key, type] of fields) {
       const val = item[key];
       if (type instanceof z.ZodArray) {
@@ -133,8 +130,11 @@ export function autoSchema(
     }
     return row;
   };
+}
 
-  // ── 6. System prompt (auto z .describe()) ─────────────
+// ── Generowanie system prompt ───────────────────────────
+
+function generateSystemPrompt(fields: [string, z.ZodTypeAny][]): string {
   const fieldDescriptions = fields
     .map(([key, type]) => {
       const desc =
@@ -144,7 +144,7 @@ export function autoSchema(
     })
     .join("\n");
 
-  const systemPrompt = [
+  return [
     "You are a data extraction system.",
     "Extract structured data from each input and return valid JSON.",
     "Always respond with ONLY a JSON object — no markdown, no explanations.",
@@ -152,8 +152,24 @@ export function autoSchema(
     "Fields to extract:",
     fieldDescriptions,
   ].join("\n");
+}
 
-  // ── Wynik ─────────────────────────────────────────────
+// ── Główna funkcja ──────────────────────────────────────
+
+export function autoSchema(
+  tableName: string,
+  zodSchema: z.ZodObject<Record<string, z.ZodTypeAny>>,
+): AutoResult {
+  const shape = zodSchema.shape;
+  const fields = Object.entries(shape) as [string, z.ZodTypeAny][];
+
+  const createTableSQL = generateCreateTableSQL(tableName, fields);
+  const insertSQL = generateInsertSQL(tableName, fields);
+  const mapToRow = generateMapToRow(fields);
+  const sheetsColumns = generateSheetsColumns(fields);
+  const sheetsMapToRow = generateSheetsMapToRow(fields);
+  const systemPrompt = generateSystemPrompt(fields);
+
   return {
     storage: {
       createTableSQL,
