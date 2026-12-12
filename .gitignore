@@ -5,3 +5,7 @@ dist/
 *.log
 .env.example
 
+# Knip / dependency-cruiser artifacts
+knip-report.*
+.cruise.*
+

@@ -19,15 +19,22 @@ while read local_ref local_sha remote_ref remote_sha; do
     exit 1
   fi
 
-  # Allow feature/fix/hotfix
-  if echo "$branch" | grep -qE "^(feature|fix|hotfix)/"; then
-    continue
+  # Block push to master as well
+  if [ "$branch" = "master" ]; then
+    echo "ERROR: Pushing master is not allowed."
+    exit 1
   fi
-
-  # Block other branches
-  echo "ERROR: Pushing branch '$branch' is not allowed."
-  echo "Only feature/*, fix/*, and hotfix/* branches can be pushed."
-  exit 1
 done
 
-exit 0
+# Run quality checks before push
+echo "Running arch:check..."
+npm run arch:check || exit 1
+
+echo "Running typecheck..."
+npm run typecheck || exit 1
+
+echo "Running tests..."
+npm test || exit 1
+
+echo "Running smoke tests..."
+npm run test:smoke || exit 1

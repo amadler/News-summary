@@ -1,0 +1,4 @@
+{
+  "pattern": "^(feat|feature|fix|refactor|chore|docs)\\/[a-z0-9-]+$",
+  "deny": ["^main$", "^master$"]
+}
