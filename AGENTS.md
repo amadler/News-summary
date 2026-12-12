@@ -6,6 +6,11 @@ Agents MUST follow the pipeline when implementing backlog items. Do not skip ste
 
 Source: [coding-agent-workflow](https://github.com/user/coding-agent-workflow) (adapted for News Summary)
 
+
+## KRYTYCZNE REGUŁY ARCHITEKTURY
+Przed napisaniem lub modyfikacją jakiegokolwiek kodu w `src/` lub `tests/`, ZAWSZE przeczytaj plik `ARCHITECTURE.md`.
+Wszystkie wygenerowane zmiany muszą bezwzględnie spełniać limity z `ARCHITECTURE.md` (maks. 50 linii na funkcję, złożoność <= 8, maks. 4 parametry, izolacja warstw, brak `any`, brak martwego kodu), ponieważ są one deterministycznie blokowane przez hooki Husky.
+
 ---
 
 ## Implementation Pipeline
@@ -73,13 +78,13 @@ Use skill: **close-backlog-item**
 | **close-backlog-item**     | After merge, to close the item properly         |
 
 ### Supporting Skills (use when needed)
-| Skill                             | When to use                                      |
-| --------------------------------- | ------------------------------------------------ |
-| **working-with-git-repositories** | All git operations (branch, commit, merge, push) |
-| **updating-backlog**              | Creating or updating BACKLOG.md entries          |
-| **audit-project-backlog**         | Periodic cleanup and consistency audit           |
-| **create-schema**                 | Creating a new research schema for the pipeline  |
-| **e2e-writing**                   | Writing Playwright E2E tests (not currently used)|
+| Skill                             | When to use                                       |
+| --------------------------------- | ------------------------------------------------- |
+| **working-with-git-repositories** | All git operations (branch, commit, merge, push)  |
+| **updating-backlog**              | Creating or updating BACKLOG.md entries           |
+| **audit-project-backlog**         | Periodic cleanup and consistency audit            |
+| **create-schema**                 | Creating a new research schema for the pipeline   |
+| **e2e-writing**                   | Writing Playwright E2E tests (not currently used) |
 
 ---
 
@@ -111,14 +116,14 @@ Use skill: **close-backlog-item**
 
 ## Build / Test / Lint
 
-| Command | Purpose |
-|---------|---------|
-| `npm run typecheck` | TypeScript type checking (tsc --noEmit) |
-| `npm test` | Run all tests (vitest) |
-| `npm run validate <schema-name>` | Validate a schema definition |
-| `npm run list-schemas` | List all available schemas |
-| `npm run morning <schema-name>` | Run the full pipeline for a schema |
-| `npm run build` | Compile TypeScript to dist/ |
+| Command                          | Purpose                                 |
+| -------------------------------- | --------------------------------------- |
+| `npm run typecheck`              | TypeScript type checking (tsc --noEmit) |
+| `npm test`                       | Run all tests (vitest)                  |
+| `npm run validate <schema-name>` | Validate a schema definition            |
+| `npm run list-schemas`           | List all available schemas              |
+| `npm run morning <schema-name>`  | Run the full pipeline for a schema      |
+| `npm run build`                  | Compile TypeScript to dist/             |
 
 ---
 
