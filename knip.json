@@ -48,8 +48,17 @@
     "src/usage/rate-limit-guard.ts",
     "src/usage/tracker.ts"
   ],
-  "project": ["src/**/*.ts"],
-  "ignoreDependencies": ["@google/generative-ai"],
+  "project": [
+    "src/**/*.ts"
+  ],
+  "ignoreDependencies": [
+    "@google/generative-ai",
+    "lint-staged",
+    "validate-branch-name"
+  ],
+  "rules": {
+    "binaries": "warn"
+  },
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true
