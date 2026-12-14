@@ -16,7 +16,7 @@
     "validate": "tsx src/index.ts --validate",
     "list-schemas": "tsx src/index.ts --list",
     "lint": "eslint src/",
-    "arch:check": "depcruise src",
+    "arch:check": "depcruise --config .dependency-cruiser.cjs --output-type err src schemas",
     "deadcode": "knip",
     "prepare": "husky"
   },
@@ -36,7 +36,7 @@
     "@types/node": "^22.13.4",
     "@types/node-cron": "^3.0.11",
     "@types/uuid": "^10.0.0",
-    "dependency-cruiser": "^1.15.5",
+    "dependency-cruiser": "18.9.1",
     "eslint": "^9.39.5",
     "eslint-plugin-sonarjs": "^3.0.7",
     "husky": "^9.1.7",
